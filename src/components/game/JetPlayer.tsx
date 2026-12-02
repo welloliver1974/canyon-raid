@@ -9,6 +9,7 @@ import { flightBus } from '@/utils/flightBus';
 import { createChromaSpriteMaterial } from '@/utils/chromaKeyMaterial';
 import { soundEngine } from '@/utils/soundEngine';
 import { triggerHaptic } from '@/utils/haptics';
+import { getDamageReasonLabel } from '@/i18n/strings';
 import { getViewportProfile, sampleRiverAtZ } from './riverGen';
 
 function createSoftShadowTexture(): THREE.CanvasTexture {
@@ -304,7 +305,7 @@ export const JetPlayer: React.FC = () => {
       flightBus.shake = 0.85;
       soundEngine.playExplosion(true);
       triggerHaptic([80, 40, 120]);
-      store.loseLife('Pane Seca (Sem FUEL)');
+      store.loseLife(getDamageReasonLabel('fuel', store.language));
       return;
     }
 
@@ -321,7 +322,7 @@ export const JetPlayer: React.FC = () => {
       flightBus.shake = 0.9;
       soundEngine.playExplosion(true);
       triggerHaptic([100, 50, 150]);
-      store.loseLife('Margem do Cânion');
+      store.loseLife(getDamageReasonLabel('bank', store.language));
       return;
     }
 

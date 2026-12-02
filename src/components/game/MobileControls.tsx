@@ -4,12 +4,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { flightBus } from '@/utils/flightBus';
+import { strings } from '@/i18n/strings';
 import { getViewportProfile } from './riverGen';
 
 export const MobileControls: React.FC = () => {
   const status = useGameStore((s) => s.status);
   const controlScheme = useGameStore((s) => s.controlScheme);
   const autoFire = useGameStore((s) => s.autoFire);
+  const language = useGameStore((s) => s.language);
+  const t = strings[language];
 
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const touchStartY = useRef<number | null>(null);
@@ -75,7 +78,7 @@ export const MobileControls: React.FC = () => {
               flightBus.firing = false;
             }}
             className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-500/45 text-white shadow-lg active:bg-amber-500 sm:h-20 sm:w-20"
-            aria-label="Atirar"
+            aria-label={t.ariaFire}
           >
             <Crosshair className="h-8 w-8" />
           </button>
@@ -142,7 +145,7 @@ export const MobileControls: React.FC = () => {
           onTouchStart={() => (flightBus.firing = true)}
           onTouchEnd={() => (flightBus.firing = false)}
           className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-500/45 text-white shadow-lg active:bg-amber-500 sm:h-20 sm:w-20"
-          aria-label="Atirar"
+          aria-label={t.ariaFire}
         >
           <Crosshair className="h-8 w-8" />
         </button>
@@ -159,7 +162,7 @@ export const MobileControls: React.FC = () => {
           onTouchStart={() => (flightBus.inputThrottle = 1)}
           onTouchEnd={() => (flightBus.inputThrottle = 0)}
           className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/25 bg-black/55 text-white active:bg-amber-500/60"
-          aria-label="Acelerar"
+          aria-label={t.ariaAccelerate}
         >
           <ArrowUp className="h-6 w-6" />
         </button>
@@ -168,7 +171,7 @@ export const MobileControls: React.FC = () => {
           onTouchStart={() => (flightBus.inputX = -1)}
           onTouchEnd={() => (flightBus.inputX = 0)}
           className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/25 bg-black/55 text-white active:bg-amber-500/60"
-          aria-label="Esquerda"
+          aria-label={t.ariaLeft}
         >
           <ArrowLeft className="h-6 w-6" />
         </button>
@@ -176,7 +179,7 @@ export const MobileControls: React.FC = () => {
           onTouchStart={() => (flightBus.inputThrottle = -1)}
           onTouchEnd={() => (flightBus.inputThrottle = 0)}
           className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/25 bg-black/55 text-white active:bg-amber-500/60"
-          aria-label="Frear"
+          aria-label={t.ariaBrake}
         >
           <ArrowDown className="h-6 w-6" />
         </button>
@@ -184,7 +187,7 @@ export const MobileControls: React.FC = () => {
           onTouchStart={() => (flightBus.inputX = 1)}
           onTouchEnd={() => (flightBus.inputX = 0)}
           className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/25 bg-black/55 text-white active:bg-amber-500/60"
-          aria-label="Direita"
+          aria-label={t.ariaRight}
         >
           <ArrowRight className="h-6 w-6" />
         </button>
@@ -194,7 +197,7 @@ export const MobileControls: React.FC = () => {
         onTouchStart={() => (flightBus.firing = true)}
         onTouchEnd={() => (flightBus.firing = false)}
         className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-500/45 text-white shadow-lg active:bg-amber-500 sm:h-20 sm:w-20"
-        aria-label="Atirar"
+        aria-label={t.ariaFire}
       >
         <Crosshair className="h-8 w-8" />
       </button>

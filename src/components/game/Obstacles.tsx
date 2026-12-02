@@ -9,6 +9,7 @@ import { flightBus, MAX_BULLETS, MAX_PARTICLES } from '@/utils/flightBus';
 import { createChromaSpriteMaterial } from '@/utils/chromaKeyMaterial';
 import { soundEngine } from '@/utils/soundEngine';
 import { triggerHaptic } from '@/utils/haptics';
+import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
 
 type EntityKind =
@@ -557,7 +558,7 @@ export const Obstacles: React.FC = () => {
           flightBus.shake = 0.9;
           soundEngine.playExplosion(true);
           triggerHaptic([100, 50, 140]);
-          store.loseLife('Ilha do Cânion');
+          store.loseLife(getDamageReasonLabel('island', store.language));
           return;
         }
       } else if (ent.kind === 'fuel') {
@@ -585,18 +586,7 @@ export const Obstacles: React.FC = () => {
             : 1.15 * Math.min(1.12, spriteScale);
 
         if (dx < hitW && dz < 1.05 && flightBus.shieldTimer <= 0) {
-          const reason =
-            ent.kind === 'ship'
-              ? 'Navio-Patrulha'
-              : ent.kind === 'heli'
-              ? 'Helicóptero'
-              : ent.kind === 'jet'
-              ? 'Caça Inimigo'
-              : ent.kind === 'mine'
-              ? 'Mina Naval'
-              : ent.kind === 'bridge'
-              ? 'Ponte Blindada'
-              : 'Encouraçado';
+          const reason = getDamageReasonLabel(ent.kind, store.language);
 
           flightBus.spawnExplosion(
             flightBus.jetX,

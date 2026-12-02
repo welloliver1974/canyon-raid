@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { flightBus } from '@/utils/flightBus';
 import { soundEngine } from '@/utils/soundEngine';
+import { Language, strings, getBiomeName } from '@/i18n/strings';
 
 export type GameStatus =
   | 'menu'
@@ -29,7 +30,7 @@ export const BIOMES: Record<
   }
 > = {
   emerald: {
-    name: 'Cânion Esmeralda',
+    name: 'Emerald Canyon',
     skyColor: '#0c2320',
     fogColor: '#0e2c27',
     waterTint: '#ffffff',
@@ -38,7 +39,7 @@ export const BIOMES: Record<
     lightIntensity: 1.35,
   },
   sunset: {
-    name: 'Desfiladeiro Pôr do Sol',
+    name: 'Sunset Gorge',
     skyColor: '#29150e',
     fogColor: '#3f2116',
     waterTint: '#ffe4bd',
@@ -47,7 +48,7 @@ export const BIOMES: Record<
     lightIntensity: 1.5,
   },
   storm: {
-    name: 'Tempestade no Delta',
+    name: 'Delta Storm',
     skyColor: '#0d1924',
     fogColor: '#152536',
     waterTint: '#cde6f5',
@@ -56,7 +57,7 @@ export const BIOMES: Record<
     lightIntensity: 1.4,
   },
   night: {
-    name: 'Operação Noturna',
+    name: 'Night Operation',
     skyColor: '#081021',
     fogColor: '#0e1930',
     waterTint: '#9dc2e8',
@@ -74,12 +75,12 @@ export interface Achievement {
 }
 
 const INITIAL_ACHIEVEMENTS: Achievement[] = [
-  { id: 'a1', title: 'Batismo de Fogo', desc: 'Destrua a primeira ponte de setor.', unlocked: false },
-  { id: 'a2', title: 'No Limite do Tanque', desc: 'Abasteça com menos de 15% de FUEL.', unlocked: false },
-  { id: 'a3', title: 'Ases dos Céus', desc: 'Alcance 5.000 pontos em uma missão.', unlocked: false },
-  { id: 'a4', title: 'Caçador de Encouraçados', desc: 'Derrote um Chefe de Ponte.', unlocked: false },
-  { id: 'a5', title: 'Sobrevivente da Tempestade', desc: 'Complete o setor de Tempestade.', unlocked: false },
-  { id: 'a6', title: 'Lenda do Cânion', desc: 'Chegue ao Setor 8.', unlocked: false },
+  { id: 'a1', title: 'Baptism of Fire', desc: 'Destroy the first sector bridge.', unlocked: false },
+  { id: 'a2', title: 'On the Edge of the Tank', desc: 'Refuel with less than 15% FUEL.', unlocked: false },
+  { id: 'a3', title: 'Ace of the Skies', desc: 'Reach 5,000 points in one mission.', unlocked: false },
+  { id: 'a4', title: 'Ironclad Hunter', desc: 'Defeat a Bridge Boss.', unlocked: false },
+  { id: 'a5', title: 'Storm Survivor', desc: 'Complete the Storm sector.', unlocked: false },
+  { id: 'a6', title: 'Canyon Legend', desc: 'Reach Sector 8.', unlocked: false },
 ];
 
 const STORAGE_KEY = 'canyon_strike_v2';
@@ -91,6 +92,7 @@ interface PersistedData {
   jetSkin?: JetSkin;
   autoFire?: boolean;
   isMuted?: boolean;
+  language?: Language;
   unlockedAchievements?: string[];
 }
 
@@ -115,6 +117,7 @@ function savePersisted(state: GameStore): void {
       jetSkin: state.jetSkin,
       autoFire: state.autoFire,
       isMuted: state.isMuted,
+      language: state.language,
       unlockedAchievements: state.achievements.filter((a) => a.unlocked).map((a) => a.id),
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -132,6 +135,7 @@ interface GameStore {
   jetSkin: JetSkin;
   isMuted: boolean;
   musicEnabled: boolean;
+  language: Language;
 
   score: number;
   highScores: number[];
@@ -161,6 +165,7 @@ interface GameStore {
   setJetSkin: (skin: JetSkin) => void;
   toggleMute: () => void;
   toggleMusic: () => void;
+  setLanguage: (language: Language) => void;
   setSceneReady: (ready: boolean) => void;
   setLoadProgress: (progress: number) => void;
 
@@ -194,6 +199,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   jetSkin: initialPersisted.jetSkin ?? 'tactical',
   isMuted: initialPersisted.isMuted ?? false,
   musicEnabled: true,
+  language: initialPersisted.language ?? 'en',
 
   score: 0,
   highScores: initialPersisted.highScores ?? [4500, 3200, 2100, 1400, 800],
@@ -241,6 +247,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     savePersisted(get());
   },
   toggleMusic: () => set((s) => ({ musicEnabled: !s.musicEnabled })),
+  setLanguage: (language) => {
+    set({ language });
+    savePersisted(get());
+  },
   setSceneReady: (sceneReady) => set({ sceneReady }),
   setLoadProgress: (loadProgress) => set({ loadProgress }),
 
@@ -316,7 +326,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       nextThreshold += 5000;
     }
     if (gainedLife) {
-      extraBanner = '+1 VIDA EXTRA (1-UP)!';
+      extraBanner = strings[s.language].extraLifeBanner;
       soundEngine.playExtraLife();
     }
 
@@ -343,7 +353,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       bossHp: 0,
       bossMaxHp: 0,
       bridgeAlert: false,
-      sectorBanner: `SETOR ${nextSector} • ${BIOMES[nextBiome].name.toUpperCase()}`,
+      sectorBanner: `${strings[s.language].sectorUpper} ${nextSector} • ${getBiomeName(
+        nextBiome,
+        s.language,
+      ).toUpperCase()}`,
     });
 
     get().unlockAchievement('a1');
@@ -351,9 +364,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (nextSector >= 8) get().unlockAchievement('a6');
   },
 
-  loseLife: (reason = 'Colisão') => {
+  loseLife: (reason) => {
     const s = get();
     if (s.status !== 'playing') return;
+    const finalReason = reason ?? strings[s.language].dmgCollision;
     const nextLives = s.lives - 1;
     if (nextLives <= 0) {
       const isNewRecord = s.score > 0 && s.score > (s.highScores[0] ?? 0);
@@ -366,7 +380,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         highScores: updatedTop,
         isNewRecord,
         fuelLowWarning: false,
-        lastDamageReason: reason,
+        lastDamageReason: finalReason,
         bridgeAlert: false,
       });
       savePersisted(get());
@@ -376,7 +390,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         lives: nextLives,
         status: 'dying',
         fuelLowWarning: false,
-        lastDamageReason: reason,
+        lastDamageReason: finalReason,
       });
     }
   },

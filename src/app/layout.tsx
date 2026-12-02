@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Canyon Strike 2.5D',
   description:
-    'Shooter arcade aéreo vertical em 2.5D HD inspirado nos clássicos de ataque a rios e cânions.',
+    '2.5D HD vertical arcade river-attack shooter.',
 };
 
 export const viewport: Viewport = {
@@ -22,7 +22,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="en">
       <body className="bg-[#07131a] text-slate-100 antialiased selection:bg-cyan-500/30">
         {children}
       </body>

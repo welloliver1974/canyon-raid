@@ -15,12 +15,19 @@ import {
 } from 'lucide-react';
 import {
   useGameStore,
-  BIOMES,
   GameMode,
   ControlScheme,
   GraphicsQuality,
   JetSkin,
 } from '@/store/gameStore';
+import {
+  Language,
+  strings,
+  getBiomeName,
+  getAchievementTitle,
+  getAchievementDesc,
+  getDamageReasonLabel,
+} from '@/i18n/strings';
 import { flightBus } from '@/utils/flightBus';
 import { soundEngine } from '@/utils/soundEngine';
 
@@ -32,6 +39,7 @@ export const HUD: React.FC = () => {
   const graphicsQuality = useGameStore((s) => s.graphicsQuality);
   const jetSkin = useGameStore((s) => s.jetSkin);
   const isMuted = useGameStore((s) => s.isMuted);
+  const language = useGameStore((s) => s.language);
   const score = useGameStore((s) => s.score);
   const highScores = useGameStore((s) => s.highScores);
   const lives = useGameStore((s) => s.lives);
@@ -58,6 +66,7 @@ export const HUD: React.FC = () => {
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
   const setJetSkin = useGameStore((s) => s.setJetSkin);
   const toggleMute = useGameStore((s) => s.toggleMute);
+  const setLanguage = useGameStore((s) => s.setLanguage);
   const startGame = useGameStore((s) => s.startGame);
   const returnToMenu = useGameStore((s) => s.returnToMenu);
   const togglePause = useGameStore((s) => s.togglePause);
@@ -143,7 +152,8 @@ export const HUD: React.FC = () => {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const bInfo = BIOMES[biome];
+  const t = strings[language];
+  const biomeName = getBiomeName(biome, language);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-5">
@@ -160,7 +170,7 @@ export const HUD: React.FC = () => {
                 {score.toLocaleString('en-US')}
               </div>
               <div className="truncate text-[9px] font-bold uppercase tracking-wider text-emerald-300 sm:text-[10px] sm:tracking-widest">
-                Setor {sector} • {bInfo.name}
+                {t.sectorWord} {sector} • {biomeName}
               </div>
             </div>
           )}
@@ -181,7 +191,7 @@ export const HUD: React.FC = () => {
               <button
                 onClick={toggleMute}
                 className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
-                aria-label="Som"
+                aria-label={t.soundLabel}
               >
                 {isMuted ? (
                   <VolumeX className="h-4 w-4" />
@@ -193,7 +203,7 @@ export const HUD: React.FC = () => {
                 <button
                   onClick={togglePause}
                   className="rounded-lg bg-white/10 p-1.5 text-white hover:bg-white/20"
-                  aria-label="Pausar"
+                  aria-label={t.pauseLabel}
                 >
                   {status === 'paused' ? (
                     <Play className="h-4 w-4" />
@@ -259,7 +269,7 @@ export const HUD: React.FC = () => {
         {status === 'playing' && bossMaxHp > 0 && bossHp > 0 ? (
           <div className="mx-auto w-full max-w-xs rounded-lg border border-rose-500/50 bg-black/75 px-3 py-1 text-center">
             <div className="mb-0.5 flex items-center justify-center gap-1 text-[10px] font-black uppercase text-rose-400">
-              <ShieldAlert className="h-3 w-3" /> Encouraçado ({bossHp}/{bossMaxHp})
+              <ShieldAlert className="h-3 w-3" /> {t.battleship} ({bossHp}/{bossMaxHp})
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
               <div
@@ -270,7 +280,7 @@ export const HUD: React.FC = () => {
           </div>
         ) : status === 'playing' && bridgeAlert ? (
           <div className="mx-auto animate-pulse rounded-lg border border-amber-400/60 bg-amber-950/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
-            🌉 PONTE DE SETOR À FRENTE — DESTRUA PARA AVANÇAR!
+            {t.bridgeAheadBanner}
           </div>
         ) : status === 'playing' && sectorBanner ? (
           <div className="mx-auto rounded-xl border border-emerald-400/50 bg-emerald-950/85 px-4 py-1.5 text-center text-xs font-black uppercase tracking-widest text-emerald-200 shadow-lg">
@@ -281,7 +291,7 @@ export const HUD: React.FC = () => {
         {recentAchievement && (
           <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-zinc-950/90 px-3.5 py-1 text-[11px] font-black text-amber-300 shadow-lg">
             <Trophy className="h-3.5 w-3.5 text-amber-400" />
-            Conquista: {recentAchievement.title}
+            {t.achievementPrefix} {getAchievementTitle(recentAchievement.id, language)}
           </div>
         )}
       </div>
@@ -298,7 +308,7 @@ export const HUD: React.FC = () => {
             <div className="mx-4 max-w-sm rounded-2xl border border-amber-400/50 bg-zinc-950/85 px-6 py-4 text-center shadow-2xl backdrop-blur-md">
               {lastDamageReason && (
                 <div className="mb-1.5 text-xs font-black uppercase tracking-wider text-rose-400">
-                  ⚠ Impacto: {lastDamageReason}
+                  {t.crashPrefix} {getDamageReasonLabel(lastDamageReason, language)}
                 </div>
               )}
 
@@ -311,12 +321,12 @@ export const HUD: React.FC = () => {
                     lives === 1 ? 'text-rose-400' : 'text-white'
                   }`}
                 >
-                  {lives === 1 ? '⚠ ÚLTIMA VIDA!' : `${lives} VIDAS RESTANTES`}
+                  {lives === 1 ? t.lastLife : `${lives} ${t.livesLeftSuffix}`}
                 </span>
               </div>
 
               <div className="mt-3 animate-pulse rounded-full border border-emerald-400/45 bg-emerald-500/15 px-4 py-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
-                Pressione qualquer tecla ou toque para decolar
+                {t.pressToLaunch}
               </div>
             </div>
           </div>
@@ -334,19 +344,19 @@ export const HUD: React.FC = () => {
           {status === 'menu' && (
             <>
               <div className="mx-auto mb-2 inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
-                <Plane className="h-3.5 w-3.5" /> Operação Cânion 2.5D
+                <Plane className="h-3.5 w-3.5" /> {t.operationTag}
               </div>
               <h1 className="mb-1 bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-400 bg-clip-text text-2xl font-black tracking-wider text-transparent sm:text-3xl">
                 CANYON STRIKE 2.5D
               </h1>
               <p className="mb-4 text-xs text-zinc-300/80">
-                Ataque aéreo tático no rio • Áudio procedural & 60 FPS
+                {t.menuSubtitle}
               </p>
 
               {/* Seletor de Modo */}
               <div className="mb-3 text-left">
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  Modo de Missão
+                  {t.missionMode}
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(['campaign', 'storm', 'infinite'] as GameMode[]).map((m) => (
@@ -360,26 +370,26 @@ export const HUD: React.FC = () => {
                       }`}
                     >
                       {m === 'campaign'
-                        ? 'Campanha'
+                        ? t.modeCampaign
                         : m === 'storm'
-                        ? 'Tempestade'
-                        : 'Infinito'}
+                        ? t.modeStorm
+                        : t.modeEndless}
                     </button>
                   ))}
                 </div>
                 <div className="mt-1 text-[10px] text-zinc-400">
                   {mode === 'campaign'
-                    ? 'Progressão clássica de biomas • Chefes a cada 4 setores'
+                    ? t.modeDescCampaign
                     : mode === 'storm'
-                    ? 'Clima de tempestade constante • Bônus de +25% nos pontos'
-                    : 'Arcade contínuo • Multiplicador crescente por setor'}
+                    ? t.modeDescStorm
+                    : t.modeDescEndless}
                 </div>
               </div>
 
               {/* Pintura do Caça */}
               <div className="mb-3 text-left">
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  Caça / Pintura
+                  {t.jetPaint}
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(['tactical', 'crimson', 'stealth'] as JetSkin[]).map((sk) => (
@@ -393,20 +403,20 @@ export const HUD: React.FC = () => {
                       }`}
                     >
                       {sk === 'tactical'
-                        ? 'Tático'
+                        ? t.skinTactical
                         : sk === 'crimson'
-                        ? 'Carmesim'
-                        : 'Stealth'}
+                        ? t.skinCrimson
+                        : t.skinStealth}
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Controle Mobile & Qualidade */}
-              <div className="mb-4 grid grid-cols-2 gap-2 text-left">
+              <div className="mb-3 grid grid-cols-2 gap-2 text-left">
                 <div>
                   <div className="mb-1 text-[10px] font-bold uppercase text-zinc-400">
-                    Controle Touch
+                    {t.touchControl}
                   </div>
                   <select
                     value={controlScheme}
@@ -415,14 +425,14 @@ export const HUD: React.FC = () => {
                     }
                     className="w-full rounded-lg border border-white/15 bg-zinc-900 px-2.5 py-2 text-xs font-semibold text-white"
                   >
-                    <option value="drag">Arrasto Direto</option>
-                    <option value="joystick">Joystick Virtual</option>
-                    <option value="dpad">D-Pad Clássico</option>
+                    <option value="drag">{t.directDrag}</option>
+                    <option value="joystick">{t.virtualJoystick}</option>
+                    <option value="dpad">{t.classicDpad}</option>
                   </select>
                 </div>
                 <div>
                   <div className="mb-1 text-[10px] font-bold uppercase text-zinc-400">
-                    Gráficos
+                    {t.graphics}
                   </div>
                   <select
                     value={graphicsQuality}
@@ -431,9 +441,31 @@ export const HUD: React.FC = () => {
                     }
                     className="w-full rounded-lg border border-white/15 bg-zinc-900 px-2.5 py-2 text-xs font-semibold text-white"
                   >
-                    <option value="high">Alta (HD)</option>
-                    <option value="low">Leve (Economia)</option>
+                    <option value="high">{t.highHd}</option>
+                    <option value="low">{t.lightPerf}</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Seletor de Idioma */}
+              <div className="mb-4 flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-left">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t.languageLabel}
+                </span>
+                <div className="flex gap-1">
+                  {(['en', 'pt'] as Language[]).map((lang) => (
+                    <button
+                      key={lang}
+                      onClick={() => setLanguage(lang)}
+                      className={`rounded px-2.5 py-0.5 text-[11px] font-black uppercase ${
+                        language === lang
+                          ? 'bg-amber-500 text-zinc-950'
+                          : 'bg-white/10 text-zinc-300 hover:bg-white/15'
+                      }`}
+                    >
+                      {lang.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -441,7 +473,7 @@ export const HUD: React.FC = () => {
                 onClick={handleStart}
                 className="mb-3 w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-600 py-3.5 text-base font-black uppercase tracking-wider text-zinc-950 shadow-[0_8px_24px_rgba(245,158,11,0.35)] transition hover:brightness-110 active:scale-[0.99]"
               >
-                Decolar Missão
+                {t.launchMission}
               </button>
 
               <button
@@ -449,17 +481,17 @@ export const HUD: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 py-2 text-xs font-bold text-amber-300 hover:bg-white/15"
               >
                 <Trophy className="h-3.5 w-3.5" />
-                Conquistas ({achievements.filter((a) => a.unlocked).length}/
+                {t.achievements} ({achievements.filter((a) => a.unlocked).length}/
                 {achievements.length}) & Top 5
               </button>
 
               <div className="mt-2.5 text-[11px] text-zinc-500 [@media(max-height:520px)]:hidden">
-                Teclado: Setas / WASD • Espaço/Z atira • P/Esc pausa • v1.1.0
+                {t.keyboardHint}
               </div>
 
               {showAchievements && (
                 <div className="mt-3 space-y-2 rounded-xl bg-black/60 p-3 text-left text-xs">
-                  <div className="font-bold text-amber-400">Conquistas</div>
+                  <div className="font-bold text-amber-400">{t.achievements}</div>
                   {achievements.map((a) => (
                     <div
                       key={a.id}
@@ -469,11 +501,14 @@ export const HUD: React.FC = () => {
                           : 'text-zinc-500'
                       }`}
                     >
-                      <span className="font-bold">{a.title}:</span> {a.desc}
+                      <span className="font-bold">
+                        {getAchievementTitle(a.id, language)}:
+                      </span>{' '}
+                      {getAchievementDesc(a.id, language)}
                     </div>
                   ))}
                   <div className="pt-1 font-bold text-amber-400">
-                    Top 5 Local: {highScores.join(' • ')}
+                    {t.localTop5} {highScores.join(' • ')}
                   </div>
                 </div>
               )}
@@ -482,11 +517,11 @@ export const HUD: React.FC = () => {
 
           {status === 'paused' && (
             <>
-              <h2 className="mb-3 text-2xl font-black text-amber-400">PAUSADO</h2>
+              <h2 className="mb-3 text-2xl font-black text-amber-400">{t.paused}</h2>
               <div className="mb-4 space-y-2 text-left text-xs">
                 <label className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2 text-zinc-200">
                   <span className="flex items-center gap-2 font-semibold">
-                    <Gamepad2 className="h-4 w-4 text-amber-400" /> Tiro Automático
+                    <Gamepad2 className="h-4 w-4 text-amber-400" /> {t.autoFire}
                   </span>
                   <input
                     type="checkbox"
@@ -509,12 +544,12 @@ export const HUD: React.FC = () => {
                     }
                     className="rounded-lg bg-white/10 px-2.5 py-2 font-semibold text-zinc-200 hover:bg-white/15"
                   >
-                    Controle:{' '}
+                    {t.controlShortLabel}{' '}
                     {controlScheme === 'drag'
-                      ? 'Arrasto'
+                      ? t.dragShort
                       : controlScheme === 'joystick'
-                      ? 'Joystick'
-                      : 'D-Pad'}
+                      ? t.joystickShort
+                      : t.dpadShort}
                   </button>
                   <button
                     onClick={() =>
@@ -522,8 +557,28 @@ export const HUD: React.FC = () => {
                     }
                     className="rounded-lg bg-white/10 px-2.5 py-2 font-semibold text-zinc-200 hover:bg-white/15"
                   >
-                    Gráficos: {graphicsQuality === 'high' ? 'Alta' : 'Leve'}
+                    {t.graphicsShortLabel}{' '}
+                    {graphicsQuality === 'high' ? t.highShort : t.lightShort}
                   </button>
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-1.5 text-zinc-200">
+                  <span className="font-semibold">{t.languageLabel}</span>
+                  <div className="flex gap-1">
+                    {(['en', 'pt'] as Language[]).map((lang) => (
+                      <button
+                        key={lang}
+                        onClick={() => setLanguage(lang)}
+                        className={`rounded px-2.5 py-0.5 text-[11px] font-black uppercase ${
+                          language === lang
+                            ? 'bg-amber-500 text-zinc-950'
+                            : 'bg-white/10 text-zinc-300 hover:bg-white/15'
+                        }`}
+                      >
+                        {lang.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div className="flex gap-2">
@@ -531,20 +586,20 @@ export const HUD: React.FC = () => {
                   onClick={handleResume}
                   className="flex-1 rounded-xl bg-amber-500 py-3 font-black text-zinc-950"
                 >
-                  Continuar
+                  {t.resume}
                 </button>
                 <button
                   onClick={handleStart}
                   className="flex items-center justify-center gap-1 rounded-xl bg-white/10 px-4 py-3 font-bold text-white hover:bg-white/15"
                 >
-                  <RotateCcw className="h-4 w-4" /> Reiniciar
+                  <RotateCcw className="h-4 w-4" /> {t.restart}
                 </button>
               </div>
               <button
                 onClick={returnToMenu}
                 className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/5 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-300 hover:bg-white/10"
               >
-                <Home className="h-3.5 w-3.5" /> Menu Principal
+                <Home className="h-3.5 w-3.5" /> {t.mainMenu}
               </button>
             </>
           )}
@@ -553,35 +608,37 @@ export const HUD: React.FC = () => {
             <>
               {isNewRecord && (
                 <div className="mx-auto mb-2 inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/20 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
-                  ★ Novo Recorde!
+                  {t.newRecord}
                 </div>
               )}
               <h2 className="mb-1 text-3xl font-black text-rose-500">
-                CAÇA ABATIDO
+                {t.jetDown}
               </h2>
               <p className="mb-3 text-xs text-zinc-400">
-                Setor {sector} ({bInfo.name})
-                {lastDamageReason ? ` • ${lastDamageReason}` : ''}
+                {t.sectorWord} {sector} ({biomeName})
+                {lastDamageReason
+                  ? ` • ${getDamageReasonLabel(lastDamageReason, language)}`
+                  : ''}
               </p>
               <div className="mb-4 grid grid-cols-2 gap-2.5 rounded-xl bg-white/5 p-3">
                 <div>
-                  <div className="text-[10px] text-zinc-400">PONTUAÇÃO</div>
+                  <div className="text-[10px] text-zinc-400">{t.scoreLabel}</div>
                   <div className="text-xl font-black text-amber-400">
                     {score.toLocaleString('en-US')}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-zinc-400">RECORDE</div>
+                  <div className="text-[10px] text-zinc-400">{t.bestLabel}</div>
                   <div className="text-xl font-black text-emerald-400">
                     {highScores[0].toLocaleString('en-US')}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-zinc-400">ABATES</div>
+                  <div className="text-[10px] text-zinc-400">{t.killsLabel}</div>
                   <div className="text-base font-black text-white">{kills}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-zinc-400">PONTES</div>
+                  <div className="text-[10px] text-zinc-400">{t.bridgesLabel}</div>
                   <div className="text-base font-black text-white">
                     {bridgesDestroyed}
                   </div>
@@ -591,13 +648,13 @@ export const HUD: React.FC = () => {
                 onClick={handleStart}
                 className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-600 py-3.5 text-base font-black uppercase tracking-wider text-zinc-950 shadow-[0_8px_24px_rgba(245,158,11,0.35)]"
               >
-                Voar Novamente
+                {t.flyAgain}
               </button>
               <button
                 onClick={returnToMenu}
                 className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-200 hover:bg-white/15"
               >
-                <Home className="h-3.5 w-3.5" /> Menu Principal
+                <Home className="h-3.5 w-3.5" /> {t.mainMenu}
               </button>
             </>
           )}

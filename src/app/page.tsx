@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Plane } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
+import { strings } from '@/i18n/strings';
 import { HUD } from '@/components/game/HUD';
 import { MobileControls } from '@/components/game/MobileControls';
 
@@ -15,6 +16,8 @@ const GameCanvas = dynamic(
 export default function CanyonStrikePage() {
   const sceneReady = useGameStore((s) => s.sceneReady);
   const loadProgress = useGameStore((s) => s.loadProgress);
+  const language = useGameStore((s) => s.language);
+  const t = strings[language];
   const [overlayHidden, setOverlayHidden] = useState(false);
 
   useEffect(() => {
@@ -42,12 +45,12 @@ export default function CanyonStrikePage() {
             CANYON STRIKE 2.5D
           </h1>
           <p className="mt-1.5 text-xs font-semibold uppercase tracking-[0.25em] text-emerald-300/80">
-            Preparando Esquadrão & Terreno HD
+            {t.loadingSubtitle}
           </p>
 
           <div className="mt-7 w-full max-w-xs">
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold tracking-widest text-zinc-300">
-              <span>CARREGANDO</span>
+              <span>{t.loadingLabel}</span>
               <span className="font-mono text-amber-300">{pct}%</span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full border border-emerald-500/30 bg-zinc-900">

@@ -1,0 +1,9 @@
+{
+  "appId": "com.canyonstrike.hd",
+  "appName": "Canyon Strike 2.5D",
+  "webDir": "out",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#07131a"
+  }
+}

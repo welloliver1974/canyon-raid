@@ -1,0 +1,340 @@
+import { create } from 'zustand';
+import { flightBus } from '@/utils/flightBus';
+
+export type GameStatus =
+  | 'menu'
+  | 'playing'
+  | 'dying'
+  | 'ready'
+  | 'paused'
+  | 'gameover';
+export type GameMode = 'campaign' | 'storm' | 'infinite';
+export type ControlScheme = 'drag' | 'joystick' | 'dpad';
+export type GraphicsQuality = 'high' | 'low';
+export type JetSkin = 'tactical' | 'crimson' | 'stealth';
+
+export type BiomeId = 'emerald' | 'sunset' | 'storm' | 'night';
+
+export const BIOMES: Record<
+  BiomeId,
+  {
+    name: string;
+    skyColor: string;
+    fogColor: string;
+    waterTint: string;
+    bankTint: string;
+    lightColor: string;
+    lightIntensity: number;
+  }
+> = {
+  emerald: {
+    name: 'Cânion Esmeralda',
+    skyColor: '#0c2320',
+    fogColor: '#0e2c27',
+    waterTint: '#ffffff',
+    bankTint: '#ffffff',
+    lightColor: '#ffffff',
+    lightIntensity: 1.35,
+  },
+  sunset: {
+    name: 'Desfiladeiro Pôr do Sol',
+    skyColor: '#29150e',
+    fogColor: '#3f2116',
+    waterTint: '#ffe4bd',
+    bankTint: '#f5cfa8',
+    lightColor: '#ffe0bd',
+    lightIntensity: 1.5,
+  },
+  storm: {
+    name: 'Tempestade no Delta',
+    skyColor: '#0d1924',
+    fogColor: '#152536',
+    waterTint: '#cde6f5',
+    bankTint: '#b8d0dc',
+    lightColor: '#e2f1ff',
+    lightIntensity: 1.4,
+  },
+  night: {
+    name: 'Operação Noturna',
+    skyColor: '#081021',
+    fogColor: '#0e1930',
+    waterTint: '#9dc2e8',
+    bankTint: '#8da9c9',
+    lightColor: '#c4dcff',
+    lightIntensity: 1.3,
+  },
+};
+
+export interface Achievement {
+  id: string;
+  title: string;
+  desc: string;
+  unlocked: boolean;
+}
+
+const INITIAL_ACHIEVEMENTS: Achievement[] = [
+  { id: 'a1', title: 'Batismo de Fogo', desc: 'Destrua a primeira ponte de setor.', unlocked: false },
+  { id: 'a2', title: 'No Limite do Tanque', desc: 'Abasteça com menos de 15% de FUEL.', unlocked: false },
+  { id: 'a3', title: 'Ases dos Céus', desc: 'Alcance 5.000 pontos em uma missão.', unlocked: false },
+  { id: 'a4', title: 'Caçador de Encouraçados', desc: 'Derrote um Chefe de Ponte.', unlocked: false },
+  { id: 'a5', title: 'Sobrevivente da Tempestade', desc: 'Complete o setor de Tempestade.', unlocked: false },
+  { id: 'a6', title: 'Lenda do Cânion', desc: 'Chegue ao Setor 8.', unlocked: false },
+];
+
+const STORAGE_KEY = 'canyon_strike_v2';
+
+interface PersistedData {
+  highScores?: number[];
+  controlScheme?: ControlScheme;
+  graphicsQuality?: GraphicsQuality;
+  jetSkin?: JetSkin;
+  autoFire?: boolean;
+  unlockedAchievements?: string[];
+}
+
+function loadPersisted(): PersistedData {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as PersistedData;
+  } catch {
+    return {};
+  }
+}
+
+function savePersisted(state: GameStore): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: PersistedData = {
+      highScores: state.highScores,
+      controlScheme: state.controlScheme,
+      graphicsQuality: state.graphicsQuality,
+      jetSkin: state.jetSkin,
+      autoFire: state.autoFire,
+      unlockedAchievements: state.achievements.filter((a) => a.unlocked).map((a) => a.id),
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignora bloqueio de storage
+  }
+}
+
+interface GameStore {
+  status: GameStatus;
+  mode: GameMode;
+  controlScheme: ControlScheme;
+  autoFire: boolean;
+  graphicsQuality: GraphicsQuality;
+  jetSkin: JetSkin;
+  isMuted: boolean;
+  musicEnabled: boolean;
+
+  score: number;
+  highScores: number[];
+  lives: number;
+  sector: number;
+  biome: BiomeId;
+  fuelLowWarning: boolean;
+  bossHp: number;
+  bossMaxHp: number;
+  lastDamageReason: string | null;
+  bridgeAlert: boolean;
+  sectorBanner: string | null;
+  sceneReady: boolean;
+  loadProgress: number;
+  achievements: Achievement[];
+  resetCounter: number;
+
+  setMode: (mode: GameMode) => void;
+  setControlScheme: (scheme: ControlScheme) => void;
+  setAutoFire: (val: boolean) => void;
+  setGraphicsQuality: (q: GraphicsQuality) => void;
+  setJetSkin: (skin: JetSkin) => void;
+  toggleMute: () => void;
+  toggleMusic: () => void;
+  setSceneReady: (ready: boolean) => void;
+  setLoadProgress: (progress: number) => void;
+
+  startGame: () => void;
+  togglePause: () => void;
+  addScore: (pts: number) => void;
+  advanceSector: () => void;
+  loseLife: (reason?: string) => void;
+  finishDyingToReady: () => void;
+  resumeFromReady: () => void;
+  clearDamageReason: () => void;
+  clearSectorBanner: () => void;
+  setBridgeAlert: (active: boolean) => void;
+  setFuelLowWarning: (low: boolean) => void;
+  setBossStatus: (hp: number, maxHp: number) => void;
+  unlockAchievement: (id: string) => void;
+}
+
+const BIOME_ORDER: BiomeId[] = ['emerald', 'sunset', 'storm', 'night'];
+const initialPersisted = loadPersisted();
+
+export const useGameStore = create<GameStore>((set, get) => ({
+  status: 'menu',
+  mode: 'campaign',
+  controlScheme: initialPersisted.controlScheme ?? 'drag',
+  autoFire: initialPersisted.autoFire ?? false,
+  graphicsQuality: initialPersisted.graphicsQuality ?? 'high',
+  jetSkin: initialPersisted.jetSkin ?? 'tactical',
+  isMuted: false,
+  musicEnabled: true,
+
+  score: 0,
+  highScores: initialPersisted.highScores ?? [4500, 3200, 2100, 1400, 800],
+  lives: 3,
+  sector: 1,
+  biome: 'emerald',
+  fuelLowWarning: false,
+  bossHp: 0,
+  bossMaxHp: 0,
+  lastDamageReason: null,
+  bridgeAlert: false,
+  sectorBanner: null,
+  sceneReady: false,
+  loadProgress: 0,
+  achievements: INITIAL_ACHIEVEMENTS.map((a) => ({
+    ...a,
+    unlocked: initialPersisted.unlockedAchievements?.includes(a.id) ?? false,
+  })),
+  resetCounter: 0,
+
+  setMode: (mode) => set({ mode }),
+  setControlScheme: (controlScheme) => {
+    set({ controlScheme });
+    savePersisted(get());
+  },
+  setAutoFire: (autoFire) => {
+    set({ autoFire });
+    savePersisted(get());
+  },
+  setGraphicsQuality: (graphicsQuality) => {
+    set({ graphicsQuality });
+    savePersisted(get());
+  },
+  setJetSkin: (jetSkin) => {
+    set({ jetSkin });
+    savePersisted(get());
+  },
+  toggleMute: () => set((s) => ({ isMuted: !s.isMuted })),
+  toggleMusic: () => set((s) => ({ musicEnabled: !s.musicEnabled })),
+  setSceneReady: (sceneReady) => set({ sceneReady }),
+  setLoadProgress: (loadProgress) => set({ loadProgress }),
+
+  startGame: () =>
+    set((s) => ({
+      status: 'playing',
+      score: 0,
+      lives: 3,
+      sector: 1,
+      biome: s.mode === 'storm' ? 'storm' : 'emerald',
+      fuelLowWarning: false,
+      bossHp: 0,
+      bossMaxHp: 0,
+      lastDamageReason: null,
+      bridgeAlert: false,
+      sectorBanner: null,
+      resetCounter: s.resetCounter + 1,
+    })),
+
+  togglePause: () =>
+    set((s) => {
+      if (s.status === 'playing') return { status: 'paused' };
+      if (s.status === 'paused') return { status: 'playing' };
+      return s;
+    }),
+
+  addScore: (pts) => {
+    const next = get().score + pts;
+    set({ score: next });
+    if (next >= 5000) get().unlockAchievement('a3');
+  },
+
+  advanceSector: () => {
+    const s = get();
+    const nextSector = s.sector + 1;
+    const nextBiome: BiomeId =
+      s.mode === 'storm'
+        ? 'storm'
+        : BIOME_ORDER[(nextSector - 1) % BIOME_ORDER.length];
+
+    set({
+      sector: nextSector,
+      biome: nextBiome,
+      bossHp: 0,
+      bossMaxHp: 0,
+      bridgeAlert: false,
+      sectorBanner: `SETOR ${nextSector} • ${BIOMES[nextBiome].name.toUpperCase()}`,
+    });
+
+    get().unlockAchievement('a1');
+    if (s.biome === 'storm') get().unlockAchievement('a5');
+    if (nextSector >= 8) get().unlockAchievement('a6');
+  },
+
+  loseLife: (reason = 'Colisão') => {
+    const s = get();
+    if (s.status !== 'playing') return;
+    const nextLives = s.lives - 1;
+    if (nextLives <= 0) {
+      const updatedTop = [...s.highScores, s.score]
+        .sort((a, b) => b - a)
+        .slice(0, 5);
+      set({
+        lives: 0,
+        status: 'gameover',
+        highScores: updatedTop,
+        fuelLowWarning: false,
+        lastDamageReason: reason,
+        bridgeAlert: false,
+      });
+      savePersisted(get());
+    } else {
+      // Explosão de ~0.8s antes de posicionar o novo caça parado no centro do rio
+      set({
+        lives: nextLives,
+        status: 'dying',
+        fuelLowWarning: false,
+        lastDamageReason: reason,
+      });
+    }
+  },
+
+  finishDyingToReady: () => {
+    if (get().status !== 'dying') return;
+    flightBus.respawnInPlace();
+    set({ status: 'ready' });
+  },
+
+  resumeFromReady: () => {
+    if (get().status !== 'ready') return;
+    set({ status: 'playing', lastDamageReason: null });
+  },
+
+  clearDamageReason: () => set({ lastDamageReason: null }),
+
+  clearSectorBanner: () => set({ sectorBanner: null }),
+
+  setBridgeAlert: (active) => {
+    if (get().bridgeAlert !== active) set({ bridgeAlert: active });
+  },
+
+  setFuelLowWarning: (low) => {
+    if (get().fuelLowWarning !== low) set({ fuelLowWarning: low });
+  },
+
+  setBossStatus: (bossHp, bossMaxHp) => set({ bossHp, bossMaxHp }),
+
+  unlockAchievement: (id) => {
+    set((s) => ({
+      achievements: s.achievements.map((a) =>
+        a.id === id ? { ...a, unlocked: true } : a,
+      ),
+    }));
+    savePersisted(get());
+  },
+}));

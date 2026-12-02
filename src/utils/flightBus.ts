@@ -1,0 +1,146 @@
+// Barramento mutável de alta frequência (60Hz) — zero re-renders no React
+
+export interface BulletSlot {
+  active: boolean;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  isEnemy: boolean;
+}
+
+export interface ParticleSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  colorType: number; // 0: fogo/explosao, 1: fumaca, 2: agua, 3: faisca
+}
+
+export const MAX_BULLETS = 48;
+export const MAX_PARTICLES = 140;
+
+export const flightBus = {
+  jetX: 0,
+  jetY: 1.9,
+  jetZ: 0,
+  jetBank: 0,
+  jetSpeed: 5.6,
+  fuel: 100, // 0 a 100
+  isRefueling: false,
+  shieldTimer: 0,
+  spreadTimer: 0,
+  shake: 0,
+  distanceTraveled: 0,
+  viewportAspect:
+    typeof window !== 'undefined'
+      ? window.innerWidth / Math.max(1, window.innerHeight)
+      : 1.77,
+
+  // Controles contínuos (teclado + touch)
+  inputX: 0,
+  inputThrottle: 0, // -1 frear, 0 cruzeiro, +1 acelerar
+  firing: false,
+  dragTargetX: null as number | null,
+  dragThrottle: 0,
+
+  bullets: Array.from({ length: MAX_BULLETS }, (): BulletSlot => ({
+    active: false,
+    x: 0,
+    z: 0,
+    vx: 0,
+    vz: 0,
+    isEnemy: false,
+  })),
+
+  particles: Array.from({ length: MAX_PARTICLES }, (): ParticleSlot => ({
+    active: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    life: 0,
+    maxLife: 1,
+    size: 0.25,
+    colorType: 0,
+  })),
+
+  reset() {
+    this.jetX = 0;
+    this.jetY = 1.9;
+    this.jetZ = 0;
+    this.jetBank = 0;
+    this.jetSpeed = 5.6;
+    this.fuel = 100;
+    this.isRefueling = false;
+    this.shieldTimer = 2.4;
+    this.spreadTimer = 0;
+    this.shake = 0;
+    this.distanceTraveled = 0;
+    this.dragTargetX = null;
+    this.dragThrottle = 0;
+    for (const b of this.bullets) b.active = false;
+    for (const p of this.particles) p.active = false;
+  },
+
+  /**
+   * Reposiciona o caça no mesmo ponto do rio ao perder vida, sem voltar o cenário.
+   */
+  respawnInPlace() {
+    this.jetX = 0;
+    this.jetY = 1.9;
+    this.jetBank = 0;
+    this.jetSpeed = 5.6;
+    this.fuel = 100;
+    this.isRefueling = false;
+    this.shieldTimer = 2.8;
+    this.dragTargetX = null;
+    this.dragThrottle = 0;
+    for (const b of this.bullets) b.active = false;
+  },
+
+  spawnBullet(x: number, z: number, vx: number, vz: number, isEnemy = false) {
+    for (const b of this.bullets) {
+      if (!b.active) {
+        b.active = true;
+        b.x = x;
+        b.z = z;
+        b.vx = vx;
+        b.vz = vz;
+        b.isEnemy = isEnemy;
+        return;
+      }
+    }
+  },
+
+  spawnExplosion(x: number, y: number, z: number, count = 16, colorType = 0) {
+    let spawned = 0;
+    for (const p of this.particles) {
+      if (!p.active) {
+        p.active = true;
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 7.5;
+        p.vx = Math.cos(angle) * spd;
+        p.vy = 1.5 + Math.random() * 5.5;
+        p.vz = Math.sin(angle) * spd;
+        p.maxLife = 0.35 + Math.random() * 0.45;
+        p.life = p.maxLife;
+        p.size = 0.25 + Math.random() * 0.45;
+        p.colorType = colorType;
+        spawned++;
+        if (spawned >= count) break;
+      }
+    }
+  },
+};

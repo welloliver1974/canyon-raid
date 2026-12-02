@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+dist-builds
+src-tauri/target
+tenta esse
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts

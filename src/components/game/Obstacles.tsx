@@ -1,0 +1,653 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useTexture } from '@react-three/drei';
+import * as THREE from 'three';
+import { useGameStore } from '@/store/gameStore';
+import { flightBus, MAX_BULLETS, MAX_PARTICLES } from '@/utils/flightBus';
+import { createChromaSpriteMaterial } from '@/utils/chromaKeyMaterial';
+import { soundEngine } from '@/utils/soundEngine';
+import { triggerHaptic } from '@/utils/haptics';
+import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
+
+type EntityKind =
+  | 'ship'
+  | 'heli'
+  | 'jet'
+  | 'fuel'
+  | 'mine'
+  | 'bridge'
+  | 'boss'
+  | 'powerup';
+
+interface ActiveEntity {
+  id: number;
+  kind: EntityKind;
+  x: number;
+  z: number;
+  vx: number;
+  hp: number;
+  maxHp: number;
+  powerType?: 'spread' | 'shield';
+}
+
+function createFuelBadgeTexture(): THREE.CanvasTexture {
+  const w = 160;
+  const h = 56;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, h - 8, 12);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#fde047';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FUEL', w / 2, h / 2 + 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createEntityShadowTexture(): THREE.CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      4,
+      size / 2,
+      size / 2,
+      size * 0.48,
+    );
+    grad.addColorStop(0, 'rgba(2, 12, 14, 0.42)');
+    grad.addColorStop(1, 'rgba(2, 12, 14, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export const Obstacles: React.FC = () => {
+  const [enemiesTex, bridgeBossTex] = useTexture([
+    '/assets/enemies-sheet.png',
+    '/assets/bridge-boss-sheet.png',
+  ]);
+  const resetCounter = useGameStore((s) => s.resetCounter);
+
+  const mats = useMemo(() => {
+    const ship = createChromaSpriteMaterial(enemiesTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.0, 0.5],
+      useNativeAlpha: true,
+    });
+    const heli = createChromaSpriteMaterial(enemiesTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.5, 0.5],
+      useNativeAlpha: true,
+    });
+    const enemyJet = createChromaSpriteMaterial(enemiesTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.0, 0.0],
+      useNativeAlpha: true,
+    });
+    const fuel = createChromaSpriteMaterial(enemiesTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.5, 0.0],
+      useNativeAlpha: true,
+    });
+
+    const bridge = createChromaSpriteMaterial(bridgeBossTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.0, 0.5],
+      useNativeAlpha: true,
+    });
+    const boss = createChromaSpriteMaterial(bridgeBossTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.5, 0.5],
+      useNativeAlpha: true,
+    });
+    const mine = createChromaSpriteMaterial(bridgeBossTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.0, 0.0],
+      useNativeAlpha: true,
+    });
+    const powerSpread = createChromaSpriteMaterial(bridgeBossTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.5, 0.0],
+      tint: '#ffffff',
+      useNativeAlpha: true,
+    });
+    const powerShield = createChromaSpriteMaterial(bridgeBossTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.5, 0.0],
+      tint: '#7dd3fc',
+      useNativeAlpha: true,
+    });
+
+    return {
+      ship,
+      heli,
+      enemyJet,
+      fuel,
+      bridge,
+      boss,
+      mine,
+      powerSpread,
+      powerShield,
+    };
+  }, [enemiesTex, bridgeBossTex]);
+
+  const fuelBadgeTex = useMemo(() => createFuelBadgeTexture(), []);
+  const shadowTex = useMemo(() => createEntityShadowTexture(), []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+      fuelBadgeTex.dispose();
+      shadowTex.dispose();
+    };
+  }, [mats, fuelBadgeTex, shadowTex]);
+
+  const entitiesRef = useRef<ActiveEntity[]>([]);
+  const entityGroupRefs = useRef<Map<number, THREE.Group>>(new Map());
+  const nextSpawnZRef = useRef(-18);
+  const nextBridgeSectorRef = useRef(1);
+  const spawnCounterRef = useRef(0);
+  const nextEntityId = useRef(1);
+  const [, forceTick] = React.useState(0);
+
+  const bulletInstRef = useRef<THREE.InstancedMesh>(null);
+  const particleInstRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  useEffect(() => {
+    entitiesRef.current = [];
+    entityGroupRefs.current.clear();
+    nextSpawnZRef.current = -18;
+    nextBridgeSectorRef.current = 1;
+    spawnCounterRef.current = 0;
+    forceTick((n) => n + 1);
+  }, [resetCounter]);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const store = useGameStore.getState();
+    const profile = getViewportProfile(flightBus.viewportAspect);
+    const spriteScale = profile.spriteScale;
+
+    // Pool de Projéteis
+    for (let i = 0; i < MAX_BULLETS; i++) {
+      const b = flightBus.bullets[i];
+      if (b.active && store.status === 'playing') {
+        b.x += b.vx * dt;
+        b.z += b.vz * dt;
+        if (Math.abs(b.z - flightBus.jetZ) > 65) b.active = false;
+      }
+      if (bulletInstRef.current) {
+        if (b.active) {
+          dummy.position.set(b.x, 1.9, b.z);
+          dummy.scale.set(0.22 * spriteScale, 0.14 * spriteScale, 1.75 * spriteScale);
+        } else {
+          dummy.position.set(0, -30, 0);
+          dummy.scale.set(0.01, 0.01, 0.01);
+        }
+        dummy.updateMatrix();
+        bulletInstRef.current.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    if (bulletInstRef.current) bulletInstRef.current.instanceMatrix.needsUpdate = true;
+
+    // Pool de Partículas de Explosão
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = flightBus.particles[i];
+      if (p.active) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.vy -= 9.5 * dt;
+        p.life -= dt;
+        if (p.life <= 0) p.active = false;
+      }
+      if (particleInstRef.current) {
+        if (p.active) {
+          const s = p.size * (p.life / p.maxLife);
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.scale.set(s, s, s);
+        } else {
+          dummy.position.set(0, -30, 0);
+          dummy.scale.set(0.01, 0.01, 0.01);
+        }
+        dummy.updateMatrix();
+        particleInstRef.current.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    if (particleInstRef.current) particleInstRef.current.instanceMatrix.needsUpdate = true;
+
+    if (store.status !== 'playing') return;
+
+    // Geração determinística de ponte ao fim de cada setor + tráfego normal
+    let listChanged = false;
+    while (nextSpawnZRef.current > flightBus.jetZ - 80) {
+      const bridgeTargetZ = -nextBridgeSectorRef.current * SECTOR_LENGTH;
+
+      if (nextSpawnZRef.current <= bridgeTargetZ) {
+        const bSlice = sampleRiverAtZ(bridgeTargetZ, nextBridgeSectorRef.current);
+        const bMidX = (bSlice.leftBankX + bSlice.rightBankX) / 2;
+        const isBossSector = nextBridgeSectorRef.current % 4 === 0;
+        const maxHp = isBossSector ? 12 : 3;
+
+        entitiesRef.current.push({
+          id: nextEntityId.current++,
+          kind: isBossSector ? 'boss' : 'bridge',
+          x: bMidX,
+          z: bridgeTargetZ,
+          vx: 0,
+          hp: maxHp,
+          maxHp,
+        });
+        if (isBossSector) store.setBossStatus(maxHp, maxHp);
+
+        nextBridgeSectorRef.current += 1;
+        nextSpawnZRef.current = bridgeTargetZ - 22;
+        listChanged = true;
+        continue;
+      }
+
+      const z = nextSpawnZRef.current;
+      // Mantém área limpa logo antes e depois da ponte
+      if (Math.abs(z - bridgeTargetZ) < 16) {
+        nextSpawnZRef.current -= 14;
+        continue;
+      }
+
+      const slice = sampleRiverAtZ(z, store.sector);
+      const midX = (slice.leftBankX + slice.rightBankX) / 2;
+      const span = Math.max(2.5, (slice.rightBankX - slice.leftBankX) * 0.65);
+
+      spawnCounterRef.current += 1;
+      const idxCount = spawnCounterRef.current;
+      const spawnX = midX + (Math.random() - 0.5) * span;
+
+      if (idxCount % 3 === 1) {
+        entitiesRef.current.push({
+          id: nextEntityId.current++,
+          kind: 'fuel',
+          x: spawnX,
+          z,
+          vx: 0,
+          hp: 1,
+          maxHp: 1,
+        });
+      } else {
+        const roll = Math.random();
+        if (roll < 0.34) {
+          entitiesRef.current.push({
+            id: nextEntityId.current++,
+            kind: 'ship',
+            x: spawnX,
+            z,
+            vx: (Math.random() > 0.5 ? 1 : -1) * (1.8 + store.sector * 0.22),
+            hp: 1,
+            maxHp: 1,
+          });
+        } else if (roll < 0.66) {
+          entitiesRef.current.push({
+            id: nextEntityId.current++,
+            kind: 'heli',
+            x: spawnX,
+            z,
+            vx: (Math.random() > 0.5 ? 1 : -1) * (2.6 + store.sector * 0.26),
+            hp: 1,
+            maxHp: 1,
+          });
+        } else if (roll < 0.82) {
+          entitiesRef.current.push({
+            id: nextEntityId.current++,
+            kind: 'mine',
+            x: spawnX,
+            z,
+            vx: 0,
+            hp: 1,
+            maxHp: 1,
+          });
+        } else if (roll < 0.94) {
+          entitiesRef.current.push({
+            id: nextEntityId.current++,
+            kind: 'jet',
+            x: spawnX > 0 ? slice.rightBankX : slice.leftBankX,
+            z,
+            vx: spawnX > 0 ? -5.6 : 5.6,
+            hp: 1,
+            maxHp: 1,
+          });
+        } else {
+          entitiesRef.current.push({
+            id: nextEntityId.current++,
+            kind: 'powerup',
+            x: spawnX,
+            z,
+            vx: 0,
+            hp: 1,
+            maxHp: 1,
+            powerType: Math.random() > 0.45 ? 'spread' : 'shield',
+          });
+        }
+      }
+
+      listChanged = true;
+      nextSpawnZRef.current -= Math.max(9.5, 14.5 - store.sector * 0.4);
+    }
+
+    // Detecta aproximação de ponte para avisar no HUD
+    let approachingBridge = false;
+    for (const ent of entitiesRef.current) {
+      if (ent.kind === 'bridge' || ent.kind === 'boss') {
+        const distAhead = flightBus.jetZ - ent.z;
+        if (distAhead > 6 && distAhead < 55) {
+          approachingBridge = true;
+          break;
+        }
+      }
+    }
+    store.setBridgeAlert(approachingBridge);
+
+    // Movimento 60 FPS e colisão das entidades
+    for (let idx = entitiesRef.current.length - 1; idx >= 0; idx--) {
+      const ent = entitiesRef.current[idx];
+      const slice = sampleRiverAtZ(ent.z, store.sector);
+
+      if (ent.kind === 'ship' || ent.kind === 'heli') {
+        ent.x += ent.vx * dt;
+        if (ent.x - 1.1 < slice.leftBankX || ent.x + 1.1 > slice.rightBankX) {
+          ent.vx *= -1;
+        }
+      } else if (ent.kind === 'jet') {
+        ent.x += ent.vx * dt;
+      }
+
+      const grp = entityGroupRefs.current.get(ent.id);
+      if (grp) {
+        grp.position.x = ent.x;
+      }
+
+      if (ent.z > flightBus.jetZ + 12) {
+        entityGroupRefs.current.delete(ent.id);
+        entitiesRef.current.splice(idx, 1);
+        listChanged = true;
+        continue;
+      }
+
+      // Colisão com Projéteis do Jogador
+      let destroyed = false;
+      for (const b of flightBus.bullets) {
+        if (!b.active || b.isEnemy) continue;
+        const isBridgeOrBoss = ent.kind === 'bridge' || ent.kind === 'boss';
+        const hitRadius =
+          ent.kind === 'bridge'
+            ? profile.bridgeW * 0.47
+            : ent.kind === 'boss'
+            ? profile.bossW * 0.44
+            : 1.5 * spriteScale;
+        const hitZ = isBridgeOrBoss ? 1.55 : 1.55 * spriteScale;
+
+        if (Math.abs(b.x - ent.x) < hitRadius && Math.abs(b.z - ent.z) < hitZ) {
+          b.active = false;
+          ent.hp -= 1;
+          flightBus.spawnExplosion(b.x, 1.4, ent.z, 8, 3);
+
+          if (ent.hp <= 0) {
+            destroyed = true;
+            const pts =
+              ent.kind === 'boss'
+                ? 1000
+                : ent.kind === 'bridge'
+                ? 500
+                : ent.kind === 'jet'
+                ? 120
+                : ent.kind === 'heli'
+                ? 80
+                : ent.kind === 'ship'
+                ? 60
+                : ent.kind === 'mine'
+                ? 50
+                : 80;
+            store.addScore(pts);
+            flightBus.spawnExplosion(
+              ent.x,
+              1.4,
+              ent.z,
+              ent.kind === 'bridge' || ent.kind === 'boss' ? 36 : 18,
+              0,
+            );
+            flightBus.shake =
+              ent.kind === 'bridge' || ent.kind === 'boss' ? 0.75 : 0.35;
+            soundEngine.playExplosion(
+              ent.kind === 'bridge' || ent.kind === 'boss',
+            );
+            triggerHaptic(
+              ent.kind === 'bridge' || ent.kind === 'boss' ? [60, 30, 90] : 25,
+            );
+
+            if (ent.kind === 'boss') {
+              store.unlockAchievement('a4');
+            }
+            if (ent.kind === 'bridge' || ent.kind === 'boss') {
+              flightBus.shieldTimer = 2.6;
+              soundEngine.playSectorClear();
+              store.advanceSector();
+            }
+          } else if (ent.kind === 'boss') {
+            store.setBossStatus(ent.hp, ent.maxHp);
+          }
+          break;
+        }
+      }
+
+      if (destroyed) {
+        entityGroupRefs.current.delete(ent.id);
+        entitiesRef.current.splice(idx, 1);
+        listChanged = true;
+        continue;
+      }
+
+      // Interação com o Caça do Jogador
+      const dx = Math.abs(flightBus.jetX - ent.x);
+      const dz = Math.abs(flightBus.jetZ - ent.z);
+
+      if (ent.kind === 'fuel') {
+        if (dx < 1.85 * spriteScale && dz < 2.3 * spriteScale) {
+          if (flightBus.fuel < 15) store.unlockAchievement('a2');
+          flightBus.isRefueling = true;
+        }
+      } else if (ent.kind === 'powerup') {
+        if (dx < 1.55 * spriteScale && dz < 1.65 * spriteScale) {
+          if (ent.powerType === 'spread') flightBus.spreadTimer = 14.0;
+          else flightBus.shieldTimer = 10.0;
+          soundEngine.playPowerup();
+          triggerHaptic(40);
+          store.addScore(150);
+          entityGroupRefs.current.delete(ent.id);
+          entitiesRef.current.splice(idx, 1);
+          listChanged = true;
+        }
+      } else {
+        const hitW =
+          ent.kind === 'bridge'
+            ? profile.bridgeW * 0.47
+            : ent.kind === 'boss'
+            ? profile.bossW * 0.44
+            : 1.15 * Math.min(1.12, spriteScale);
+
+        if (dx < hitW && dz < 1.05 && flightBus.shieldTimer <= 0) {
+          const reason =
+            ent.kind === 'ship'
+              ? 'Navio-Patrulha'
+              : ent.kind === 'heli'
+              ? 'Helicóptero'
+              : ent.kind === 'jet'
+              ? 'Caça Inimigo'
+              : ent.kind === 'mine'
+              ? 'Mina Naval'
+              : ent.kind === 'bridge'
+              ? 'Ponte Blindada'
+              : 'Encouraçado';
+
+          flightBus.spawnExplosion(
+            flightBus.jetX,
+            flightBus.jetY,
+            flightBus.jetZ,
+            28,
+            0,
+          );
+          flightBus.shake = 0.9;
+          soundEngine.playExplosion(true);
+          triggerHaptic([100, 50, 140]);
+          store.loseLife(reason);
+          return;
+        }
+      }
+    }
+
+    if (listChanged) forceTick((n) => n + 1);
+  });
+
+  return (
+    <group>
+      {/* Pool de Projéteis */}
+      <instancedMesh
+        ref={bulletInstRef}
+        args={[undefined, undefined, MAX_BULLETS]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color="#fef08a" />
+      </instancedMesh>
+
+      {/* Pool de Partículas de Explosão */}
+      <instancedMesh
+        ref={particleInstRef}
+        args={[undefined, undefined, MAX_PARTICLES]}
+        frustumCulled={false}
+      >
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color="#fb923c" />
+      </instancedMesh>
+
+      {/* Entidades Ativas */}
+      {entitiesRef.current.map((ent) => {
+        const vp = getViewportProfile(flightBus.viewportAspect);
+        if (ent.kind === 'bridge' || ent.kind === 'boss') {
+          const isBoss = ent.kind === 'boss';
+          return (
+            <group
+              key={ent.id}
+              ref={(el) => {
+                if (el) entityGroupRefs.current.set(ent.id, el);
+                else entityGroupRefs.current.delete(ent.id);
+              }}
+              position={[ent.x, 0, ent.z]}
+            >
+              <mesh
+                position={[0, 0.28, 0]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                material={isBoss ? mats.boss : mats.bridge}
+              >
+                <planeGeometry
+                  args={isBoss ? [vp.bossW, vp.bossH] : [vp.bridgeW, vp.bridgeH]}
+                />
+              </mesh>
+            </group>
+          );
+        }
+
+        const isAir = ent.kind === 'heli' || ent.kind === 'jet' || ent.kind === 'powerup';
+        const isFuel = ent.kind === 'fuel';
+        const mat =
+          ent.kind === 'ship'
+            ? mats.ship
+            : ent.kind === 'heli'
+            ? mats.heli
+            : ent.kind === 'jet'
+            ? mats.enemyJet
+            : ent.kind === 'mine'
+            ? mats.mine
+            : ent.kind === 'powerup'
+            ? ent.powerType === 'shield'
+              ? mats.powerShield
+              : mats.powerSpread
+            : mats.fuel;
+
+        const yPos = isAir ? 1.8 : 0.14;
+        const rotX = isAir ? -Math.PI / 2.25 : -Math.PI / 2;
+        const baseSize =
+          ent.kind === 'ship'
+            ? 2.75
+            : ent.kind === 'heli'
+            ? 2.4
+            : ent.kind === 'jet'
+            ? 2.2
+            : ent.kind === 'fuel'
+            ? 2.55
+            : ent.kind === 'powerup'
+            ? 1.75
+            : 1.55;
+        const size = baseSize * vp.spriteScale;
+
+        return (
+          <group
+            key={ent.id}
+            ref={(el) => {
+              if (el) entityGroupRefs.current.set(ent.id, el);
+              else entityGroupRefs.current.delete(ent.id);
+            }}
+            position={[ent.x, 0, ent.z]}
+          >
+            {/* Sombra aérea projetada somente para unidades que voam */}
+            {isAir && (
+              <mesh position={[0.38, 0.04, 0.38]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[size * 0.85, size * 0.85]} />
+                <meshBasicMaterial
+                  map={shadowTex}
+                  transparent
+                  opacity={0.75}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
+
+            {/* Sprite principal */}
+            <mesh position={[0, yPos, 0]} rotation={[rotX, 0, 0]} material={mat}>
+              <planeGeometry args={[size, size]} />
+            </mesh>
+
+            {isFuel && (
+              <mesh position={[0, 0.25, -1.25 * vp.spriteScale]} rotation={[-Math.PI / 2.2, 0, 0]}>
+                <planeGeometry args={[1.65 * vp.spriteScale, 0.58 * vp.spriteScale]} />
+                <meshBasicMaterial map={fuelBadgeTex} transparent depthWrite={false} />
+              </mesh>
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+};

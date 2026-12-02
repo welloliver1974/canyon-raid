@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { flightBus } from '@/utils/flightBus';
+import { soundEngine } from '@/utils/soundEngine';
 
 export type GameStatus =
   | 'menu'
@@ -89,6 +90,7 @@ interface PersistedData {
   graphicsQuality?: GraphicsQuality;
   jetSkin?: JetSkin;
   autoFire?: boolean;
+  isMuted?: boolean;
   unlockedAchievements?: string[];
 }
 
@@ -112,6 +114,7 @@ function savePersisted(state: GameStore): void {
       graphicsQuality: state.graphicsQuality,
       jetSkin: state.jetSkin,
       autoFire: state.autoFire,
+      isMuted: state.isMuted,
       unlockedAchievements: state.achievements.filter((a) => a.unlocked).map((a) => a.id),
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -141,6 +144,11 @@ interface GameStore {
   lastDamageReason: string | null;
   bridgeAlert: boolean;
   sectorBanner: string | null;
+  nextExtraLifeScore: number;
+  kills: number;
+  bridgesDestroyed: number;
+  isNewRecord: boolean;
+  recentAchievement: Achievement | null;
   sceneReady: boolean;
   loadProgress: number;
   achievements: Achievement[];
@@ -157,7 +165,9 @@ interface GameStore {
   setLoadProgress: (progress: number) => void;
 
   startGame: () => void;
+  returnToMenu: () => void;
   togglePause: () => void;
+  registerKill: (isBridgeOrBoss: boolean) => void;
   addScore: (pts: number) => void;
   advanceSector: () => void;
   loseLife: (reason?: string) => void;
@@ -165,6 +175,7 @@ interface GameStore {
   resumeFromReady: () => void;
   clearDamageReason: () => void;
   clearSectorBanner: () => void;
+  clearRecentAchievement: () => void;
   setBridgeAlert: (active: boolean) => void;
   setFuelLowWarning: (low: boolean) => void;
   setBossStatus: (hp: number, maxHp: number) => void;
@@ -181,7 +192,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   autoFire: initialPersisted.autoFire ?? false,
   graphicsQuality: initialPersisted.graphicsQuality ?? 'high',
   jetSkin: initialPersisted.jetSkin ?? 'tactical',
-  isMuted: false,
+  isMuted: initialPersisted.isMuted ?? false,
   musicEnabled: true,
 
   score: 0,
@@ -195,6 +206,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   lastDamageReason: null,
   bridgeAlert: false,
   sectorBanner: null,
+  nextExtraLifeScore: 5000,
+  kills: 0,
+  bridgesDestroyed: 0,
+  isNewRecord: false,
+  recentAchievement: null,
   sceneReady: false,
   loadProgress: 0,
   achievements: INITIAL_ACHIEVEMENTS.map((a) => ({
@@ -220,7 +236,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ jetSkin });
     savePersisted(get());
   },
-  toggleMute: () => set((s) => ({ isMuted: !s.isMuted })),
+  toggleMute: () => {
+    set((s) => ({ isMuted: !s.isMuted }));
+    savePersisted(get());
+  },
   toggleMusic: () => set((s) => ({ musicEnabled: !s.musicEnabled })),
   setSceneReady: (sceneReady) => set({ sceneReady }),
   setLoadProgress: (loadProgress) => set({ loadProgress }),
@@ -238,8 +257,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
       lastDamageReason: null,
       bridgeAlert: false,
       sectorBanner: null,
+      nextExtraLifeScore: 5000,
+      kills: 0,
+      bridgesDestroyed: 0,
+      isNewRecord: false,
+      recentAchievement: null,
       resetCounter: s.resetCounter + 1,
     })),
+
+  returnToMenu: () => {
+    flightBus.reset();
+    soundEngine.updateEngine(false, 0);
+    set({
+      status: 'menu',
+      bossHp: 0,
+      bossMaxHp: 0,
+      bridgeAlert: false,
+      sectorBanner: null,
+      lastDamageReason: null,
+      fuelLowWarning: false,
+      recentAchievement: null,
+    });
+  },
 
   togglePause: () =>
     set((s) => {
@@ -248,9 +287,45 @@ export const useGameStore = create<GameStore>((set, get) => ({
       return s;
     }),
 
+  registerKill: (isBridgeOrBoss) =>
+    set((s) => ({
+      kills: s.kills + 1,
+      bridgesDestroyed: s.bridgesDestroyed + (isBridgeOrBoss ? 1 : 0),
+    })),
+
   addScore: (pts) => {
-    const next = get().score + pts;
-    set({ score: next });
+    const s = get();
+    let mult = 1;
+    if (s.mode === 'storm') {
+      mult = 1.25;
+    } else if (s.mode === 'infinite') {
+      mult = 1 + Math.min(1.0, (s.sector - 1) * 0.15);
+    }
+    const gained = Math.round(pts * mult);
+    const next = s.score + gained;
+    let nextLives = s.lives;
+    let nextThreshold = s.nextExtraLifeScore;
+    let extraBanner = s.sectorBanner;
+    let gainedLife = false;
+
+    while (next >= nextThreshold) {
+      if (nextLives < 5) {
+        nextLives += 1;
+        gainedLife = true;
+      }
+      nextThreshold += 5000;
+    }
+    if (gainedLife) {
+      extraBanner = '+1 VIDA EXTRA (1-UP)!';
+      soundEngine.playExtraLife();
+    }
+
+    set({
+      score: next,
+      lives: nextLives,
+      nextExtraLifeScore: nextThreshold,
+      sectorBanner: extraBanner,
+    });
     if (next >= 5000) get().unlockAchievement('a3');
   },
 
@@ -281,6 +356,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (s.status !== 'playing') return;
     const nextLives = s.lives - 1;
     if (nextLives <= 0) {
+      const isNewRecord = s.score > 0 && s.score > (s.highScores[0] ?? 0);
       const updatedTop = [...s.highScores, s.score]
         .sort((a, b) => b - a)
         .slice(0, 5);
@@ -288,6 +364,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         lives: 0,
         status: 'gameover',
         highScores: updatedTop,
+        isNewRecord,
         fuelLowWarning: false,
         lastDamageReason: reason,
         bridgeAlert: false,
@@ -319,6 +396,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   clearSectorBanner: () => set({ sectorBanner: null }),
 
+  clearRecentAchievement: () => set({ recentAchievement: null }),
+
   setBridgeAlert: (active) => {
     if (get().bridgeAlert !== active) set({ bridgeAlert: active });
   },
@@ -330,10 +409,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setBossStatus: (bossHp, bossMaxHp) => set({ bossHp, bossMaxHp }),
 
   unlockAchievement: (id) => {
+    const already = get().achievements.find((a) => a.id === id);
+    if (!already || already.unlocked) return;
+    const unlockedItem = { ...already, unlocked: true };
     set((s) => ({
-      achievements: s.achievements.map((a) =>
-        a.id === id ? { ...a, unlocked: true } : a,
-      ),
+      achievements: s.achievements.map((a) => (a.id === id ? unlockedItem : a)),
+      recentAchievement: unlockedItem,
     }));
     savePersisted(get());
   },

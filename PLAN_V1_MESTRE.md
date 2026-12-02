@@ -82,10 +82,16 @@
 - [x] `capacitor.config.json` (`com.canyonstrike.hd`), `android/` travado em `sensorPortrait` (com `android/local.properties` e JBR configurado) e `src-tauri/` (janela desktop `1280×800` redimensionável).
 - [x] Validado `npx tsc --noEmit` (0 erros), `npm run build` (`out/`), gerado `dist-builds/Canyon-Strike-25D.apk` e `dist-builds/Canyon-Strike-25D.exe`, criado `CHANGELOG.md` e atualizado `README.md`.
 
+### ✅ Fase 6 — Responsividade Multi-tela, Ritmo Clássico & Polimento Comercial (`v1.0.1` → `v1.1.0`)
+- [x] Enquadramento dinâmico `getViewportProfile()` para Desktop, Tablet Retrato e Celular Retrato com margens rochosas visíveis dos dois lados e compensação `spriteScale`.
+- [x] Ritmo clássico estilo *River Raid* (`2.8` freio / `5.6` cruzeiro / `14.0` turbo) com aceleração proporcional e zona morta vertical (`deadzone = 0.22`) no Arrasto Direto touch.
+- [x] Extras comerciais `v1.1.0`: Vida Extra `1-UP` a cada `5.000` pts, Combo `x2/x3`, Ilhas/Bifurcações no rio (Setor ≥ 3) com `FUEL` lateral, HUD 60Hz de `SPREAD`/`SHIELD`/`COMBO`, toast de conquistas, navegação completa (`Menu Principal` na pausa e Game Over), estatísticas de missão e modos diferenciados (`Campanha`, `Tempestade +25%`, `Infinito`).
+- [x] Pronto para empacotamento de loja Google Play (`.aab` assinado via `./android/gradlew -p android bundleRelease`) e publicação Windows.
+
 ---
 
 ## Critérios de Verificação Alcançados
 1. `npx tsc --noEmit` — **0 erros** de tipagem.
 2. `npm run build` — exportação estática em `out/` concluída sem falhas.
-3. Binários offline gerados em `dist-builds/Canyon-Strike-25D.apk` (`25.494.389` bytes) e `dist-builds/Canyon-Strike-25D.exe` (`29.408.256` bytes).
+3. Binários offline gerados e atualizados em `dist-builds/Canyon-Strike-25D.apk` e `dist-builds/Canyon-Strike-25D.exe`.
 4. Brilho consistente em `Alta` e `Leve` via `<Canvas flat>` (`THREE.NoToneMapping`) e zero re-renders a 60Hz.

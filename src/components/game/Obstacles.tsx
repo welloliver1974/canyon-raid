@@ -19,7 +19,8 @@ type EntityKind =
   | 'mine'
   | 'bridge'
   | 'boss'
-  | 'powerup';
+  | 'powerup'
+  | 'island';
 
 interface ActiveEntity {
   id: number;
@@ -30,6 +31,8 @@ interface ActiveEntity {
   hp: number;
   maxHp: number;
   powerType?: 'spread' | 'shield';
+  islandW?: number;
+  islandL?: number;
 }
 
 function createFuelBadgeTexture(): THREE.CanvasTexture {
@@ -87,9 +90,11 @@ function createEntityShadowTexture(): THREE.CanvasTexture {
 }
 
 export const Obstacles: React.FC = () => {
-  const [enemiesTex, bridgeBossTex] = useTexture([
+  const [enemiesTex, bridgeBossTex, cliffTileTex, propsSheetTex] = useTexture([
     '/assets/enemies-sheet.png',
     '/assets/bridge-boss-sheet.png',
+    '/assets/canyon-cliff-tile.jpg',
+    '/assets/props-canyon-sheet.png',
   ]);
   const resetCounter = useGameStore((s) => s.resetCounter);
 
@@ -142,6 +147,17 @@ export const Obstacles: React.FC = () => {
       tint: '#7dd3fc',
       useNativeAlpha: true,
     });
+    const islandRock = createChromaSpriteMaterial(cliffTileTex, {
+      repeat: [1, 1],
+      offset: [0, 0],
+      fade: [0.14, 0.14, 0.14, 0.14],
+      useNativeAlpha: true,
+    });
+    const islandTree = createChromaSpriteMaterial(propsSheetTex, {
+      repeat: [0.5, 0.5],
+      offset: [0.0, 0.5],
+      useNativeAlpha: true,
+    });
 
     return {
       ship,
@@ -153,8 +169,10 @@ export const Obstacles: React.FC = () => {
       mine,
       powerSpread,
       powerShield,
+      islandRock,
+      islandTree,
     };
-  }, [enemiesTex, bridgeBossTex]);
+  }, [enemiesTex, bridgeBossTex, cliffTileTex, propsSheetTex]);
 
   const fuelBadgeTex = useMemo(() => createFuelBadgeTexture(), []);
   const shadowTex = useMemo(() => createEntityShadowTexture(), []);
@@ -244,6 +262,14 @@ export const Obstacles: React.FC = () => {
 
     if (store.status !== 'playing') return;
 
+    if (flightBus.comboTimer > 0) {
+      flightBus.comboTimer = Math.max(0, flightBus.comboTimer - dt);
+      if (flightBus.comboTimer === 0) {
+        flightBus.comboCount = 0;
+        flightBus.comboMult = 1;
+      }
+    }
+
     // Geração determinística de ponte ao fim de cada setor + tráfego normal
     let listChanged = false;
     while (nextSpawnZRef.current > flightBus.jetZ - 80) {
@@ -281,13 +307,39 @@ export const Obstacles: React.FC = () => {
 
       const slice = sampleRiverAtZ(z, store.sector);
       const midX = (slice.leftBankX + slice.rightBankX) / 2;
-      const span = Math.max(2.5, (slice.rightBankX - slice.leftBankX) * 0.65);
+      const riverW = slice.rightBankX - slice.leftBankX;
+      const span = Math.max(2.5, riverW * 0.65);
 
       spawnCounterRef.current += 1;
       const idxCount = spawnCounterRef.current;
       const spawnX = midX + (Math.random() - 0.5) * span;
 
-      if (idxCount % 3 === 1) {
+      if (store.sector >= 3 && idxCount % 6 === 0 && Math.abs(z - bridgeTargetZ) > 28) {
+        const islandW = Math.min(2.6, riverW * 0.24);
+        const islandL = 6.2;
+        entitiesRef.current.push({
+          id: nextEntityId.current++,
+          kind: 'island',
+          x: midX,
+          z,
+          vx: 0,
+          hp: 999,
+          maxHp: 999,
+          islandW,
+          islandL,
+        });
+        // Posto FUEL estratégico em um dos dois braços do rio ao lado da ilha
+        const fuelSide = Math.random() > 0.5 ? 1 : -1;
+        entitiesRef.current.push({
+          id: nextEntityId.current++,
+          kind: 'fuel',
+          x: midX + fuelSide * (riverW * 0.31),
+          z,
+          vx: 0,
+          hp: 1,
+          maxHp: 1,
+        });
+      } else if (idxCount % 3 === 1) {
         entitiesRef.current.push({
           id: nextEntityId.current++,
           kind: 'fuel',
@@ -400,6 +452,16 @@ export const Obstacles: React.FC = () => {
       let destroyed = false;
       for (const b of flightBus.bullets) {
         if (!b.active || b.isEnemy) continue;
+        if (ent.kind === 'island') {
+          const bnx = Math.abs(b.x - ent.x) / ((ent.islandW ?? 2.4) * 0.48);
+          const bnz = Math.abs(b.z - ent.z) / ((ent.islandL ?? 6.2) * 0.48);
+          if (bnx * bnx + bnz * bnz < 1) {
+            b.active = false;
+            flightBus.spawnExplosion(b.x, 0.9, b.z, 5, 3);
+            break;
+          }
+          continue;
+        }
         const isBridgeOrBoss = ent.kind === 'bridge' || ent.kind === 'boss';
         const hitRadius =
           ent.kind === 'bridge'
@@ -430,7 +492,13 @@ export const Obstacles: React.FC = () => {
                 : ent.kind === 'mine'
                 ? 50
                 : 80;
-            store.addScore(pts);
+            if (ent.kind === 'fuel') {
+              store.addScore(pts);
+            } else {
+              const mult = flightBus.registerHitCombo();
+              store.addScore(pts * mult);
+              store.registerKill(isBridgeOrBoss);
+            }
             flightBus.spawnExplosion(
               ent.x,
               1.4,
@@ -473,7 +541,26 @@ export const Obstacles: React.FC = () => {
       const dx = Math.abs(flightBus.jetX - ent.x);
       const dz = Math.abs(flightBus.jetZ - ent.z);
 
-      if (ent.kind === 'fuel') {
+      if (ent.kind === 'island') {
+        const iw = ent.islandW ?? 2.4;
+        const il = ent.islandL ?? 6.2;
+        const nx = dx / (iw * 0.42);
+        const nz = dz / (il * 0.42);
+        if (nx * nx + nz * nz < 1 && flightBus.shieldTimer <= 0) {
+          flightBus.spawnExplosion(
+            flightBus.jetX,
+            flightBus.jetY,
+            flightBus.jetZ,
+            28,
+            0,
+          );
+          flightBus.shake = 0.9;
+          soundEngine.playExplosion(true);
+          triggerHaptic([100, 50, 140]);
+          store.loseLife('Ilha do Cânion');
+          return;
+        }
+      } else if (ent.kind === 'fuel') {
         if (dx < 1.85 * spriteScale && dz < 2.3 * spriteScale) {
           if (flightBus.fuel < 15) store.unlockAchievement('a2');
           flightBus.isRefueling = true;
@@ -555,6 +642,44 @@ export const Obstacles: React.FC = () => {
       {/* Entidades Ativas */}
       {entitiesRef.current.map((ent) => {
         const vp = getViewportProfile(flightBus.viewportAspect);
+        if (ent.kind === 'island') {
+          const iw = ent.islandW ?? 2.4;
+          const il = ent.islandL ?? 6.2;
+          return (
+            <group
+              key={ent.id}
+              ref={(el) => {
+                if (el) entityGroupRefs.current.set(ent.id, el);
+                else entityGroupRefs.current.delete(ent.id);
+              }}
+              position={[ent.x, 0, ent.z]}
+            >
+              <mesh
+                position={[0, 0.16, 0]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                scale={[iw * 0.5, il * 0.5, 1]}
+                material={mats.islandRock}
+              >
+                <circleGeometry args={[1, 24]} />
+              </mesh>
+              <mesh
+                position={[0, 0.68, -il * 0.18]}
+                rotation={[-Math.PI / 2.2, 0, 0]}
+                material={mats.islandTree}
+              >
+                <planeGeometry args={[iw * 0.95, iw * 0.95]} />
+              </mesh>
+              <mesh
+                position={[0, 0.68, il * 0.18]}
+                rotation={[-Math.PI / 2.2, 0, 0]}
+                material={mats.islandTree}
+              >
+                <planeGeometry args={[iw * 0.85, iw * 0.85]} />
+              </mesh>
+            </group>
+          );
+        }
+
         if (ent.kind === 'bridge' || ent.kind === 'boss') {
           const isBoss = ent.kind === 'boss';
           return (

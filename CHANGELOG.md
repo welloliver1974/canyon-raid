@@ -1,5 +1,14 @@
 # Changelog — Canyon Strike 2.5D (`com.canyonstrike.hd`)
 
+## [1.1.0] — 2026-12-02
+- **Polimento Comercial & Extras Clássicos (*River Raid*):**
+  - **Vida Extra (`1-UP`):** ganho automático de `+1` vida a cada `5.000` pontos (limite de 5 vidas) com arpejo retrô `playExtraLife()` (`soundEngine.ts`) e banner `+1 VIDA EXTRA (1-UP)!`.
+  - **Sequência de Abates (`COMBO x2 / x3`):** janela de `4s` em `flightBus.ts` multiplicando pontos em `2×` (3+ abates) e `3×` (6+ abates) sem re-renders por frame.
+  - **Ilhas & Bifurcações no Rio (Setor ≥ 3):** ilhas centrais com textura de rocha e vegetação 2.5D dividindo o rio em duas rotas navegáveis (desktop e celular) acompanhadas de posto `FUEL` estratégico em um dos braços (`Obstacles.tsx`).
+  - **HUD Tático 60Hz & Navegação Completa:** pílulas ao vivo de `⚡ SPREAD`, `🛡 SHIELD` e `🔥 COMBO` via DOM `requestAnimationFrame`, toast automático ao desbloquear conquistas, descrição por modo no Menu, botão **Menu Principal** na Pausa e Game Over, selo `★ NOVO RECORDE!`, estatísticas de **Abates** e **Pontes** no Game Over e versão `v1.1.0` no rodapé (`HUD.tsx`).
+  - **Modos Diferenciados & Preferências:** `Campanha` (`1.0×`), `Tempestade` (`1.25×` bônus de pontos) e `Infinito` (multiplicador crescente por setor até `2.0×`), além de persistência de `isMuted` em `localStorage` e pausa via `P` ou `Esc`.
+- Atualizados `README.md`, `PLAN_V1_MESTRE.md`, `CHANGELOG.md` e recompilados `dist-builds/Canyon-Strike-25D.apk` e `dist-builds/Canyon-Strike-25D.exe`.
+
 ## [1.0.4] — 2026-12-02
 - **Ritmo Clássico *River Raid*:**
   - Velocidades ajustadas em `JetPlayer.tsx` e `flightBus.ts` para compensar o maior fluxo óptico do cenário 2.5D HD: **Cruzeiro sem apertar nada em `5.6 u/s`**, **Freio até `2.8 u/s`** e **Turbo até `14.0 u/s`** (2,5× o cruzeiro).

@@ -38,6 +38,9 @@ export const flightBus = {
   spreadTimer: 0,
   shake: 0,
   distanceTraveled: 0,
+  comboCount: 0,
+  comboTimer: 0,
+  comboMult: 1,
   viewportAspect:
     typeof window !== 'undefined'
       ? window.innerWidth / Math.max(1, window.innerHeight)
@@ -85,6 +88,9 @@ export const flightBus = {
     this.spreadTimer = 0;
     this.shake = 0;
     this.distanceTraveled = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboMult = 1;
     this.dragTargetX = null;
     this.dragThrottle = 0;
     for (const b of this.bullets) b.active = false;
@@ -102,9 +108,19 @@ export const flightBus = {
     this.fuel = 100;
     this.isRefueling = false;
     this.shieldTimer = 2.8;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboMult = 1;
     this.dragTargetX = null;
     this.dragThrottle = 0;
     for (const b of this.bullets) b.active = false;
+  },
+
+  registerHitCombo(): number {
+    this.comboCount += 1;
+    this.comboTimer = 4.0;
+    this.comboMult = this.comboCount >= 6 ? 3 : this.comboCount >= 3 ? 2 : 1;
+    return this.comboMult;
   },
 
   spawnBullet(x: number, z: number, vx: number, vz: number, isEnemy = false) {

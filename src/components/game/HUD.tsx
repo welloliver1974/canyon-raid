@@ -11,6 +11,7 @@ import {
   Plane,
   ShieldAlert,
   Gamepad2,
+  Home,
 } from 'lucide-react';
 import {
   useGameStore,
@@ -42,8 +43,13 @@ export const HUD: React.FC = () => {
   const lastDamageReason = useGameStore((s) => s.lastDamageReason);
   const bridgeAlert = useGameStore((s) => s.bridgeAlert);
   const sectorBanner = useGameStore((s) => s.sectorBanner);
+  const kills = useGameStore((s) => s.kills);
+  const bridgesDestroyed = useGameStore((s) => s.bridgesDestroyed);
+  const isNewRecord = useGameStore((s) => s.isNewRecord);
+  const recentAchievement = useGameStore((s) => s.recentAchievement);
   const clearDamageReason = useGameStore((s) => s.clearDamageReason);
   const clearSectorBanner = useGameStore((s) => s.clearSectorBanner);
+  const clearRecentAchievement = useGameStore((s) => s.clearRecentAchievement);
   const achievements = useGameStore((s) => s.achievements);
 
   const setMode = useGameStore((s) => s.setMode);
@@ -53,11 +59,15 @@ export const HUD: React.FC = () => {
   const setJetSkin = useGameStore((s) => s.setJetSkin);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const startGame = useGameStore((s) => s.startGame);
+  const returnToMenu = useGameStore((s) => s.returnToMenu);
   const togglePause = useGameStore((s) => s.togglePause);
   const resumeFromReady = useGameStore((s) => s.resumeFromReady);
 
   const [showAchievements, setShowAchievements] = useState(false);
   const fuelBarRef = useRef<HTMLDivElement>(null);
+  const spreadPillRef = useRef<HTMLDivElement>(null);
+  const shieldPillRef = useRef<HTMLDivElement>(null);
+  const comboPillRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     soundEngine.setMuted(isMuted);
@@ -75,6 +85,12 @@ export const HUD: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [sectorBanner, clearSectorBanner]);
 
+  useEffect(() => {
+    if (!recentAchievement) return;
+    const timer = window.setTimeout(() => clearRecentAchievement(), 3200);
+    return () => window.clearTimeout(timer);
+  }, [recentAchievement, clearRecentAchievement]);
+
   const handleStart = () => {
     soundEngine.unlock();
     startGame();
@@ -90,16 +106,40 @@ export const HUD: React.FC = () => {
     resumeFromReady();
   };
 
-  // Atualiza barra de FUEL direto no DOM a 60Hz sem causar re-render do React
+  // Atualiza barra de FUEL e badges 60Hz direto no DOM sem causar re-render do React
   useEffect(() => {
     let raf = 0;
-    const syncFuel = () => {
+    const syncHud60Hz = () => {
       if (fuelBarRef.current) {
         fuelBarRef.current.style.width = `${flightBus.fuel}%`;
       }
-      raf = requestAnimationFrame(syncFuel);
+      if (spreadPillRef.current) {
+        if (flightBus.spreadTimer > 0) {
+          spreadPillRef.current.style.display = 'inline-flex';
+          spreadPillRef.current.textContent = `⚡ SPREAD ${Math.ceil(flightBus.spreadTimer)}s`;
+        } else {
+          spreadPillRef.current.style.display = 'none';
+        }
+      }
+      if (shieldPillRef.current) {
+        if (flightBus.shieldTimer > 0) {
+          shieldPillRef.current.style.display = 'inline-flex';
+          shieldPillRef.current.textContent = `🛡 SHIELD ${Math.ceil(flightBus.shieldTimer)}s`;
+        } else {
+          shieldPillRef.current.style.display = 'none';
+        }
+      }
+      if (comboPillRef.current) {
+        if (flightBus.comboMult > 1 && flightBus.comboTimer > 0) {
+          comboPillRef.current.style.display = 'inline-flex';
+          comboPillRef.current.textContent = `🔥 COMBO x${flightBus.comboMult}`;
+        } else {
+          comboPillRef.current.style.display = 'none';
+        }
+      }
+      raf = requestAnimationFrame(syncHud60Hz);
     };
-    raf = requestAnimationFrame(syncFuel);
+    raf = requestAnimationFrame(syncHud60Hz);
     return () => cancelAnimationFrame(raf);
   }, []);
 
@@ -194,6 +234,27 @@ export const HUD: React.FC = () => {
           </div>
         )}
 
+        {/* Indicadores ativos de Power-up e Combo (atualizados a 60Hz via DOM) */}
+        {status === 'playing' && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <div
+              ref={spreadPillRef}
+              style={{ display: 'none' }}
+              className="items-center rounded-full border border-amber-400/60 bg-amber-950/85 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300"
+            />
+            <div
+              ref={shieldPillRef}
+              style={{ display: 'none' }}
+              className="items-center rounded-full border border-sky-400/60 bg-sky-950/85 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-sky-300"
+            />
+            <div
+              ref={comboPillRef}
+              style={{ display: 'none' }}
+              className="items-center rounded-full border border-orange-400/70 bg-orange-950/85 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-orange-300"
+            />
+          </div>
+        )}
+
         {/* Prioridade única de alerta abaixo do FUEL (sem empilhar banners sobre o rio) */}
         {status === 'playing' && bossMaxHp > 0 && bossHp > 0 ? (
           <div className="mx-auto w-full max-w-xs rounded-lg border border-rose-500/50 bg-black/75 px-3 py-1 text-center">
@@ -216,6 +277,13 @@ export const HUD: React.FC = () => {
             ✈ {sectorBanner}
           </div>
         ) : null}
+
+        {recentAchievement && (
+          <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-zinc-950/90 px-3.5 py-1 text-[11px] font-black text-amber-300 shadow-lg">
+            <Trophy className="h-3.5 w-3.5 text-amber-400" />
+            Conquista: {recentAchievement.title}
+          </div>
+        )}
       </div>
 
       {/* Área central livre abaixo da barra de FUEL (zero sobreposições) */}
@@ -299,6 +367,13 @@ export const HUD: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                <div className="mt-1 text-[10px] text-zinc-400">
+                  {mode === 'campaign'
+                    ? 'Progressão clássica de biomas • Chefes a cada 4 setores'
+                    : mode === 'storm'
+                    ? 'Clima de tempestade constante • Bônus de +25% nos pontos'
+                    : 'Arcade contínuo • Multiplicador crescente por setor'}
+                </div>
               </div>
 
               {/* Pintura do Caça */}
@@ -379,7 +454,7 @@ export const HUD: React.FC = () => {
               </button>
 
               <div className="mt-2.5 text-[11px] text-zinc-500 [@media(max-height:520px)]:hidden">
-                Teclado: Setas / WASD • Espaço/Z atira • P pausa
+                Teclado: Setas / WASD • Espaço/Z atira • P/Esc pausa • v1.1.0
               </div>
 
               {showAchievements && (
@@ -460,23 +535,35 @@ export const HUD: React.FC = () => {
                 </button>
                 <button
                   onClick={handleStart}
-                  className="flex items-center justify-center gap-1 rounded-xl bg-white/10 px-4 py-3 font-bold text-white"
+                  className="flex items-center justify-center gap-1 rounded-xl bg-white/10 px-4 py-3 font-bold text-white hover:bg-white/15"
                 >
                   <RotateCcw className="h-4 w-4" /> Reiniciar
                 </button>
               </div>
+              <button
+                onClick={returnToMenu}
+                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/5 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-300 hover:bg-white/10"
+              >
+                <Home className="h-3.5 w-3.5" /> Menu Principal
+              </button>
             </>
           )}
 
           {status === 'gameover' && (
             <>
+              {isNewRecord && (
+                <div className="mx-auto mb-2 inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/20 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                  ★ Novo Recorde!
+                </div>
+              )}
               <h2 className="mb-1 text-3xl font-black text-rose-500">
                 CAÇA ABATIDO
               </h2>
-              <p className="mb-4 text-xs text-zinc-400">
-                Você alcançou o Setor {sector} ({bInfo.name})
+              <p className="mb-3 text-xs text-zinc-400">
+                Setor {sector} ({bInfo.name})
+                {lastDamageReason ? ` • ${lastDamageReason}` : ''}
               </p>
-              <div className="mb-5 grid grid-cols-2 gap-3 rounded-xl bg-white/5 p-3">
+              <div className="mb-4 grid grid-cols-2 gap-2.5 rounded-xl bg-white/5 p-3">
                 <div>
                   <div className="text-[10px] text-zinc-400">PONTUAÇÃO</div>
                   <div className="text-xl font-black text-amber-400">
@@ -489,12 +576,28 @@ export const HUD: React.FC = () => {
                     {highScores[0].toLocaleString('en-US')}
                   </div>
                 </div>
+                <div>
+                  <div className="text-[10px] text-zinc-400">ABATES</div>
+                  <div className="text-base font-black text-white">{kills}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-zinc-400">PONTES</div>
+                  <div className="text-base font-black text-white">
+                    {bridgesDestroyed}
+                  </div>
+                </div>
               </div>
               <button
                 onClick={handleStart}
                 className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-600 py-3.5 text-base font-black uppercase tracking-wider text-zinc-950 shadow-[0_8px_24px_rgba(245,158,11,0.35)]"
               >
                 Voar Novamente
+              </button>
+              <button
+                onClick={returnToMenu}
+                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-200 hover:bg-white/15"
+              >
+                <Home className="h-3.5 w-3.5" /> Menu Principal
               </button>
             </>
           )}

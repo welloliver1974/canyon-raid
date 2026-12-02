@@ -293,6 +293,24 @@ class SoundEngine {
       osc.stop(now + idx * 0.055 + 0.18);
     });
   }
+
+  public playExtraLife(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + idx * 0.065);
+      gain.gain.setValueAtTime(0.16, now + idx * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.004, now + idx * 0.065 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.065);
+      osc.stop(now + idx * 0.065 + 0.23);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

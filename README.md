@@ -1,6 +1,6 @@
 # Canyon Strike 2.5D (`com.canyonstrike.hd`)
 
-Shooter arcade aéreo vertical em **2.5D HD** inspirado nos clássicos de ataque a rios e cânions (*River Raid*), construído sobre a arquitetura de 60 FPS do **Jungle Relic 2.5D**, com arte ilustrada, áudio 100% procedural e builds portáteis offline para **Android (Retrato)** e **Windows**.
+Shooter arcade aéreo vertical em **2.5D HD** focado em missões táticas por rios e cânions, construído sobre a arquitetura de 60 FPS do **Jungle Relic 2.5D**, com arte ilustrada, áudio 100% procedural e builds portáteis offline para **Android (Retrato)** e **Windows**.
 
 ---
 
@@ -10,12 +10,12 @@ Shooter arcade aéreo vertical em **2.5D HD** inspirado nos clássicos de ataque
 - **Enquadramento Responsivo & Controles Touch Reais:** perfil dinâmico `getViewportProfile()` em `riverGen.ts` para **Celular Retrato**, **Tablet Retrato** e **Desktop Widescreen**, com `spriteScale` proporcional e zona morta vertical no Arrasto Direto (`MobileControls.tsx`).
 - **Brilho Idêntico em Alta e Leve:** `<Canvas flat>` (`THREE.NoToneMapping`) com `Bloom` seletivo no modo `Alta`, garantindo que o modo `Leve` mantenha exatamente as mesmas cores e luminosidade.
 - **Zero Re-render em 60Hz:** cinemática do caça, barra de `FUEL`, badges de power-up/combo via DOM `requestAnimationFrame` e pools `InstancedMesh` de projéteis (`48`) e partículas (`140`) trafegam no barramento mutável [flightBus.ts](file:///e:/Apps/canyon-strike-25d/src/utils/flightBus.ts).
-- **Gameplay Clássico Fiel (*River Raid*):**
+- **Gameplay Arcade Clássico:**
   - Velocidade cadenciada (`2.8` freio / `5.6` cruzeiro sem apertar nada / `14.0` turbo proporcional), disparo manual com **Barra de Espaço** (`Z`/`Enter`, ou Tiro Automático opcional na Pausa) e pausa via **`P`** ou **`Esc`**.
   - Postos flutuantes **`FUEL`** (`+60%/s`), **Ilhas e bifurcações no rio** (a partir do Setor 3), **Vida Extra (`1-UP`)** a cada `5.000` pontos, **Combo `x2 / x3`**, pontes blindadas a cada `180m` e **Encouraçado Chefe** nos setores `4, 8, 12…`.
   - Respawn clássico (`dying` → `ready` → `playing`): explosão de `0,8s`, novo caça parado no centro do rio exibindo motivo do impacto e vidas restantes, decolando no mesmo ponto ao pressionar qualquer tecla ou tocar na tela.
   - **3 Modos diferenciados:** `Campanha` (`1.0×`), `Tempestade` (`+25%` pts) e `Infinito` (multiplicador crescente por setor), além de **4 biomas**, **3 pinturas**, toast de **Conquistas**, estatísticas de missão e retorno direto ao **Menu Principal**.
-- **Áudio 100% Procedural (estilo River Raid):** sem música de fundo; turbina contínua reativa à velocidade, canhão aéreo, explosões em 2 camadas, bipe de `LOW FUEL`, abastecimento ascendente, `1-UP` e suspensão automática em segundo plano (`visibilitychange`).
+- **Áudio 100% Procedural (estilo arcade clássico):** sem música de fundo; turbina contínua reativa à velocidade, canhão aéreo, explosões em 2 camadas, bipe de `LOW FUEL`, abastecimento ascendente, `1-UP` e suspensão automática em segundo plano (`visibilitychange`).
 - **Controles Completos:** Teclado no Windows (`←/→/A/D`, `↑/↓/W/S`, `Espaço/Z`, `P/Esc`) e 3 modos touch no Android em Retrato (**Arrasto Direto**, **Joystick Virtual Analógico** e **D-Pad Clássico**).
 
 ---

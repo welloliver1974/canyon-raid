@@ -3,7 +3,7 @@ class SoundEngine {
   private isMuted = false;
   private visibilityBound = false;
 
-  // Nós da turbina contínua do caça (estilo River Raid)
+  // Nós da turbina contínua do caça (áudio arcade clássico)
   private engineGain: GainNode | null = null;
   private engineOsc: OscillatorNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;

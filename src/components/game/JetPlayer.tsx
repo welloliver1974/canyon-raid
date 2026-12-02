@@ -263,7 +263,7 @@ export const JetPlayer: React.FC = () => {
     );
     soundEngine.updateEngine(true, speedRatio);
 
-    // 3. Consumo & Abastecimento contínuo igual River Raid
+    // 3. Consumo & Abastecimento contínuo arcade
     const refuelingNow = flightBus.isRefueling;
     if (refuelingNow) {
       flightBus.fuel = Math.min(100, flightBus.fuel + dt * 60);

@@ -1,6 +1,6 @@
 # Plano Mestre V1 — **Canyon Strike 2.5D** (`com.canyonstrike.hd`)
 
-> **Visão do Projeto:** Shooter arcade vertical em **2.5D** inspirado no clássico de ataque aéreo em rios e cânions (estilo *River Raid*), construído com a mesma arquitetura moderna de 60 FPS de **Jungle Relic 2.5D** — pronto para publicação própria no **Android** e **Windows**.
+> **Visão do Projeto:** Shooter arcade aéreo vertical em **2.5D** focado em ataque tático por rios e cânions, construído com a mesma arquitetura moderna de 60 FPS de **Jungle Relic 2.5D** — pronto para publicação própria no **Android** e **Windows**.
 >
 > **Pasta do Projeto:** `E:\Apps\canyon-strike-25d`  
 > **Identificador / Pacote:** `com.canyonstrike.hd`  
@@ -69,7 +69,7 @@
   - **1. Arrasto Direto (Padrão em Retrato)** + **2. Joystick Virtual Analógico** + **3. D-Pad Clássico 4-vias**.
   - Suporte completo no Windows/Desktop a **Teclado** (`←/→/A/D`, `↑/↓/W/S`, `Espaço/Z` tiro, `P/Esc` pausa).
 - [x] **Áudio 100% Procedural (`soundEngine.ts`) & Haptics (`haptics.ts`):**
-  - Desbloqueio síncrono no clique/tecla inicial (`unlock()`), turbina contínua reativa à velocidade (sem música de fundo, fiel ao River Raid), disparo de canhão, explosões em 2 camadas, bipe de `LOW FUEL`, abastecimento ascendente e fanfarra de setor.
+  - Desbloqueio síncrono no clique/tecla inicial (`unlock()`), turbina contínua reativa à velocidade (sem música de fundo, foco arcade clássico), disparo de canhão, explosões em 2 camadas, bipe de `LOW FUEL`, abastecimento ascendente e fanfarra de setor.
   - Suspensão automática do `AudioContext` em segundo plano (`visibilitychange`) + `triggerHaptic()`.
 - [x] **HUD & Menu sem Sobreposições:**
   - Tela de carregamento (`0% → 100%`) sincronizada em `src/app/page.tsx` com a entrada do Menu e cenário 2.5D.
@@ -84,7 +84,7 @@
 
 ### ✅ Fase 6 — Responsividade Multi-tela, Ritmo Clássico & Polimento Comercial (`v1.0.1` → `v1.1.0`)
 - [x] Enquadramento dinâmico `getViewportProfile()` para Desktop, Tablet Retrato e Celular Retrato com margens rochosas visíveis dos dois lados e compensação `spriteScale`.
-- [x] Ritmo clássico estilo *River Raid* (`2.8` freio / `5.6` cruzeiro / `14.0` turbo) com aceleração proporcional e zona morta vertical (`deadzone = 0.22`) no Arrasto Direto touch.
+- [x] Ritmo arcade vertical clássico (`2.8` freio / `5.6` cruzeiro / `14.0` turbo) com aceleração proporcional e zona morta vertical (`deadzone = 0.22`) no Arrasto Direto touch.
 - [x] Extras comerciais `v1.1.0`: Vida Extra `1-UP` a cada `5.000` pts, Combo `x2/x3`, Ilhas/Bifurcações no rio (Setor ≥ 3) com `FUEL` lateral, HUD 60Hz de `SPREAD`/`SHIELD`/`COMBO`, toast de conquistas, navegação completa (`Menu Principal` na pausa e Game Over), estatísticas de missão e modos diferenciados (`Campanha`, `Tempestade +25%`, `Infinito`).
 - [x] Pronto para empacotamento de loja Google Play (`.aab` assinado via `./android/gradlew -p android bundleRelease`) e publicação Windows.
 

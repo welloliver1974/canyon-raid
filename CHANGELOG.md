@@ -1,7 +1,7 @@
 # Changelog — Canyon Strike 2.5D (`com.canyonstrike.hd`)
 
 ## [1.1.0] — 2026-12-02
-- **Polimento Comercial & Extras Clássicos (*River Raid*):**
+- **Polimento Comercial & Extras Arcade Clássicos:**
   - **Vida Extra (`1-UP`):** ganho automático de `+1` vida a cada `5.000` pontos (limite de 5 vidas) com arpejo retrô `playExtraLife()` (`soundEngine.ts`) e banner `+1 VIDA EXTRA (1-UP)!`.
   - **Sequência de Abates (`COMBO x2 / x3`):** janela de `4s` em `flightBus.ts` multiplicando pontos em `2×` (3+ abates) e `3×` (6+ abates) sem re-renders por frame.
   - **Ilhas & Bifurcações no Rio (Setor ≥ 3):** ilhas centrais com textura de rocha e vegetação 2.5D dividindo o rio em duas rotas navegáveis (desktop e celular) acompanhadas de posto `FUEL` estratégico em um dos braços (`Obstacles.tsx`).
@@ -10,7 +10,7 @@
 - Atualizados `README.md`, `PLAN_V1_MESTRE.md`, `CHANGELOG.md` e recompilados `dist-builds/Canyon-Strike-25D.apk` e `dist-builds/Canyon-Strike-25D.exe`.
 
 ## [1.0.4] — 2026-12-02
-- **Ritmo Clássico *River Raid*:**
+- **Ritmo Arcade Vertical Clássico:**
   - Velocidades ajustadas em `JetPlayer.tsx` e `flightBus.ts` para compensar o maior fluxo óptico do cenário 2.5D HD: **Cruzeiro sem apertar nada em `5.6 u/s`**, **Freio até `2.8 u/s`** e **Turbo até `14.0 u/s`** (2,5× o cruzeiro).
   - Reequilibrado o consumo de `FUEL` (`1.6%/s` em cruzeiro até `3.1%/s` no turbo) e suavizada a velocidade lateral dos inimigos em `Obstacles.tsx` (`ship: 1.8`, `heli: 2.6`, `jet: 5.6`).
 - Recompilados `dist-builds/Canyon-Strike-25D.apk` e `dist-builds/Canyon-Strike-25D.exe`.
@@ -48,17 +48,17 @@
 - Pool `InstancedMesh` de projéteis (`MAX_BULLETS = 48`) e explosões (`MAX_PARTICLES = 140`) com `frustumCulled={false}` e disparo manual padrão na **Barra de Espaço** (`e.preventDefault()`).
 - Tanques flutuantes **`FUEL`** com placa legível (sem círculos ao redor): sobrevoar abastece continuamente a `+60%/s` com halo verde-esmeralda; atirar destrói o tanque por `+80` pontos.
 - Pontes blindadas esticadas de margem a margem (`30.0 × 5.2`) garantidas a cada `180m` com aviso prévio no HUD e transição de setor/bioma.
-- Respawn clássico estilo *River Raid*: explosão de `~0,8s` (`dying`), novo caça parado no centro do rio (`ready`) exibindo motivo do impacto e vidas restantes sem voltar o cenário, decolando ao apertar qualquer tecla nova ou tocar/clicar na tela.
+- Respawn clássico de ataque aéreo: explosão de `~0,8s` (`dying`), novo caça parado no centro do rio (`ready`) exibindo motivo do impacto e vidas restantes sem voltar o cenário, decolando ao apertar qualquer tecla nova ou tocar/clicar na tela.
 
 ### Fase 3 — Frota Inimiga, Chefes, Power-ups & 4 Biomas
 - Inimigos ilustrados 2.5D HD (`enemies-sheet.png` e `bridge-boss-sheet.png`): **Navio-Patrulha** e **Mina Naval** assentados rente à superfície da água (`y = 0.14`, sem efeito de flutuação nem círculos ao redor), **Helicóptero** e **Caça Interceptador** em voo com sombra na água, e **Encouraçado Chefe** (`16.5 × 6.2`) nos setores `4, 8, 12…` com barra de HP no HUD.
-- Removidas pedras letais ambíguas no meio do canal para fidelidade total ao *River Raid*.
+- Removidas pedras letais ambíguas no meio do canal para navegação limpa e justa.
 - Power-ups aéreos de **Tiro Triplo (`SPREAD`)** e **Escudo Defletor (`SHIELD`)**.
 - 4 biomas luminosos progressivos: *Cânion Esmeralda*, *Desfiladeiro Pôr do Sol*, *Tempestade no Delta* e *Operação Noturna*.
 
 ### Fase 4 — Controles Mobile, Áudio Procedural & HUD V1.0
 - Controles touch em **Arrasto Direto**, **Joystick Virtual Analógico** e **D-Pad Clássico**, além de suporte completo a teclado no Desktop.
-- Motor de áudio 100% procedural (`soundEngine.ts`) fiel ao *River Raid* (sem música de fundo): desbloqueio síncrono (`unlock()`), turbina contínua reativa à velocidade, disparo de canhão, explosões em 2 camadas, bipe de `LOW FUEL`, abastecimento ascendente, fanfarra de setor e suspensão automática em segundo plano (`visibilitychange`).
+- Motor de áudio 100% procedural (`soundEngine.ts`) com foco tático (sem música de fundo): desbloqueio síncrono (`unlock()`), turbina contínua reativa à velocidade, disparo de canhão, explosões em 2 camadas, bipe de `LOW FUEL`, abastecimento ascendente, fanfarra de setor e suspensão automática em segundo plano (`visibilitychange`).
 - Tela de carregamento (`0% → 100%`) sincronizada em `src/app/page.tsx` garantindo que Menu e cenário apareçam juntos; HUD sem sobreposições em nenhuma tela (`menu`, `playing`, `ready`, `paused`, `gameover`), conquistas (6) e Top 5 local persistidos em `localStorage` (`canyon_strike_v2`).
 
 ### Fase 5 — Arte Oficial & Empacotamento Multiplataforma

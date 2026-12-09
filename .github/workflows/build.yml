@@ -1,0 +1,188 @@
+name: build
+
+# Push a tag v* -> APK + MSI/EXE are built here and attached to the release.
+# Nothing needs to be compiled on a local machine.
+#
+# Copy of the endurance-25d workflow, adapted for this project. Keep the two in
+# sync when changing the Android SDK block: `setup-android@v3` fails on these
+# runners, so the SDK is installed directly.
+#
+# No test suite in this project: verify runs typecheck + build only.
+
+env:
+  APP_SLUG: Canyon-Strike-25D
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: typecheck + web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Web export
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-export
+          path: out/
+          retention-days: 7
+
+  android:
+    name: Android debug APK
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cd /tmp
+          curl -sSL -o tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q tools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Accept licenses and install platform 36
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - run: npm ci
+
+      - name: Web build + cap sync
+        run: npm run android:sync
+
+      - name: Gradle assembleDebug
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename with the version from package.json
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          SRC=android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$SRC" || { echo "APK missing - gradle reported success without it"; exit 1; }
+          mkdir -p dist
+          cp "$SRC" "dist/${APP_SLUG}-$VERSION-debug.apk"
+          ls -la dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/*.apk
+          retention-days: 30
+
+  windows:
+    name: Windows MSI + setup EXE
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+
+      - name: Tauri build
+        run: npx tauri build
+
+      - name: Collect bundles
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $bundle  = 'src-tauri/target/release/bundle'
+          if (-not (Test-Path $bundle)) { throw "bundle folder missing: tauri build failed" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $kinds = @(
+            @{ Pattern = '*.msi';          Suffix = 'windows-x64.msi' },
+            @{ Pattern = '*-setup.exe';    Suffix = 'windows-x64-setup.exe' },
+            @{ Pattern = '*portable*.exe'; Suffix = 'windows-x64-portable.exe' }
+          )
+          $found = 0
+          foreach ($k in $kinds) {
+            $f = Get-ChildItem $bundle -Recurse -Filter $k.Pattern -File -ErrorAction SilentlyContinue |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($f) {
+              Copy-Item $f.FullName "dist/${env:APP_SLUG}-$version-$($k.Suffix)" -Force
+              $found++
+            }
+          }
+          if ($found -eq 0) { throw "no Windows bundle produced" }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-bundles
+          path: dist/*
+          retention-days: 30
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Flatten and hash
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name '*.apk' -o -name '*.msi' -o -name '*.exe' \) -exec cp {} release/ \;
+          cd release
+          ls -la
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            Built by GitHub Actions from the tag commit.
+            SHA256SUMS.txt has the checksums.

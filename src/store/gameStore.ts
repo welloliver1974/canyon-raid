@@ -85,6 +85,14 @@ const INITIAL_ACHIEVEMENTS: Achievement[] = [
 
 const STORAGE_KEY = 'canyon_strike_v2';
 
+/**
+ * Vidas iniciais de uma partida.
+ * Era 3. Subiu para 4 junto com o escudo de spawn de 3 s: um novato perdia as tres
+ * vidas nos primeiros 40 s e nao chegava a ver o primeiro chefe, que e' o gancho do jogo.
+ * Alterar aqui muda o estado inicial e o startGame de uma vez.
+ */
+const STARTING_LIVES = 4;
+
 interface PersistedData {
   highScores?: number[];
   controlScheme?: ControlScheme;
@@ -203,7 +211,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   score: 0,
   highScores: initialPersisted.highScores ?? [4500, 3200, 2100, 1400, 800],
-  lives: 3,
+  lives: STARTING_LIVES,
   sector: 1,
   biome: 'emerald',
   fuelLowWarning: false,
@@ -258,7 +266,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set((s) => ({
       status: 'playing',
       score: 0,
-      lives: 3,
+      lives: STARTING_LIVES,
       sector: 1,
       biome: s.mode === 'storm' ? 'storm' : 'emerald',
       fuelLowWarning: false,

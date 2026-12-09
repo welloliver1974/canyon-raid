@@ -84,7 +84,8 @@ export const flightBus = {
     this.jetSpeed = 5.6;
     this.fuel = 100;
     this.isRefueling = false;
-    this.shieldTimer = 2.4;
+    // 2.4 -> 3.0: da ao jogador tempo de ler o HUD antes da primeira ameaca.
+    this.shieldTimer = 3.0;
     this.spreadTimer = 0;
     this.shake = 0;
     this.distanceTraveled = 0;

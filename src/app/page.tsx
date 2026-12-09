@@ -6,6 +6,7 @@ import { Plane } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { strings } from '@/i18n/strings';
 import { HUD } from '@/components/game/HUD';
+import { TutorialOverlay } from '@/components/game/TutorialOverlay';
 import { MobileControls } from '@/components/game/MobileControls';
 
 const GameCanvas = dynamic(
@@ -67,6 +68,7 @@ export default function CanyonStrikePage() {
       {sceneReady && (
         <>
           <HUD />
+          <TutorialOverlay />
           <MobileControls />
         </>
       )}

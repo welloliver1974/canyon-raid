@@ -102,6 +102,7 @@ interface PersistedData {
   isMuted?: boolean;
   language?: Language;
   unlockedAchievements?: string[];
+  hasSeenTutorial?: boolean;
 }
 
 function loadPersisted(): PersistedData {
@@ -127,6 +128,7 @@ function savePersisted(state: GameStore): void {
       isMuted: state.isMuted,
       language: state.language,
       unlockedAchievements: state.achievements.filter((a) => a.unlocked).map((a) => a.id),
+      hasSeenTutorial: state.hasSeenTutorial,
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -165,6 +167,9 @@ interface GameStore {
   loadProgress: number;
   achievements: Achievement[];
   resetCounter: number;
+  /** Tutorial interativo de entrada. 0 = inativo, 1..4 = passo atual. */
+  tutorialStep: number;
+  hasSeenTutorial: boolean;
 
   setMode: (mode: GameMode) => void;
   setControlScheme: (scheme: ControlScheme) => void;
@@ -193,6 +198,8 @@ interface GameStore {
   setFuelLowWarning: (low: boolean) => void;
   setBossStatus: (hp: number, maxHp: number) => void;
   unlockAchievement: (id: string) => void;
+  advanceTutorial: () => void;
+  skipTutorial: () => void;
 }
 
 const BIOME_ORDER: BiomeId[] = ['emerald', 'sunset', 'storm', 'night'];
@@ -221,6 +228,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   bridgeAlert: false,
   sectorBanner: null,
   nextExtraLifeScore: 5000,
+  tutorialStep: 0,
+  hasSeenTutorial: initialPersisted.hasSeenTutorial ?? false,
   kills: 0,
   bridgesDestroyed: 0,
   isNewRecord: false,
@@ -266,6 +275,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set((s) => ({
       status: 'playing',
       score: 0,
+      // Primeira partida de todas abre o tutorial; quem ja viu comeca direto.
+      tutorialStep: s.hasSeenTutorial ? 0 : 1,
       lives: STARTING_LIVES,
       sector: 1,
       biome: s.mode === 'storm' ? 'storm' : 'emerald',
@@ -438,6 +449,27 @@ export const useGameStore = create<GameStore>((set, get) => ({
       achievements: s.achievements.map((a) => (a.id === id ? unlockedItem : a)),
       recentAchievement: unlockedItem,
     }));
+    savePersisted(get());
+  },
+
+  /**
+   * Passo 1..4 -> proximo. Ao passar do 4 marca hasSeenTutorial e persiste uma vez.
+   * Idempotente: chamar com tutorialStep 0 nao faz nada.
+   */
+  advanceTutorial: () => {
+    const s = get();
+    if (s.tutorialStep <= 0) return;
+    if (s.tutorialStep >= 4) {
+      set({ tutorialStep: 0, hasSeenTutorial: true });
+      savePersisted(get());
+      return;
+    }
+    set({ tutorialStep: s.tutorialStep + 1 });
+  },
+
+  skipTutorial: () => {
+    if (get().tutorialStep === 0) return;
+    set({ tutorialStep: 0, hasSeenTutorial: true });
     savePersisted(get());
   },
 }));

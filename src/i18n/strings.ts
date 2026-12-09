@@ -107,6 +107,14 @@ export const en = {
   dmgBridge: 'Armored Bridge',
   dmgBoss: 'Battleship',
   dmgCollision: 'Collision',
+
+  // Tutorial
+  tutorialMove: 'SLIDE or press ← → to steer',
+  tutorialFire: 'TAP or press SPACE to fire',
+  tutorialThrottle: 'DRAG ↑↓ or W/S to speed up / slow down',
+  tutorialFuel: 'FLY OVER FUEL to refuel',
+  tutorialSkip: 'SKIP',
+  tutorialDone: 'Ready. Launch!',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -218,6 +226,14 @@ export const pt: Record<StringKey, string> = {
   dmgBridge: 'Ponte Blindada',
   dmgBoss: 'Encouraçado',
   dmgCollision: 'Colisão',
+
+  // Tutorial
+  tutorialMove: 'DESLIZE ou use ← → para pilotar',
+  tutorialFire: 'TOQUE ou aperte ESPAÇO para atirar',
+  tutorialThrottle: 'ARRASTE ↑↓ ou W/S para acelerar / frear',
+  tutorialFuel: 'SOBREVOE o FUEL para abastecer',
+  tutorialSkip: 'PULAR',
+  tutorialDone: 'Pronto. Decolar!',
 };
 
 export const strings: Record<Language, Record<StringKey, string>> = { en, pt };

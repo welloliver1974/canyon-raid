@@ -54,17 +54,21 @@ FOV 46, câmera a 23,6 de altura olhando para baixo. Isso muda tudo: a distânci
 
 Com `fov = 46` e altura 720 px, a distância focal é **848 px**.
 
-| Entidade a frente | Distância 3D | Largura na tela (ship, 1,9 u) |
-|---|---|---|
-| 10 u | 33 u | **48 px** |
-| 20 u | 41 u | 39 px |
-| 30 u | 50 u | 33 px |
-| 45 u | 63 u | 26 px |
-| 60 u | 77 u | 21 px |
-| 80 u | 96 px | 17 px |
-| 100 u | 116 u | **14 px** |
+**Tamanhos reais** (`Obstacles.tsx:716-727`, `baseSize`):
 
-**Conclusão:** o inimigo mais distante tem ~14 px de largura. Não é ilegível — 14 px dá para ver. Mas junto com a neblina, o problema aparece:
+| tipo | base | 33 u | 50 u | 77 u | 116 u (borda) |
+|---|---|---|---|---|---|
+| ship | 2,75 | 70,0 px | 47,1 | 30,2 | **20,1** |
+| heli | 2,40 | 61,1 | 41,1 | 26,4 | **17,6** |
+| jet | 2,20 | 56,0 | 37,7 | 24,2 | **16,1** |
+| fuel | 2,55 | 64,9 | 43,7 | 28,0 | **18,7** |
+| powerup | 1,75 | 44,6 | 30,0 | 19,2 | **12,8** |
+| mine | 1,55 | 39,5 | 26,6 | 17,0 | **11,3** |
+
+> [!warning] Terceira correção — o `ship` não é pequeno, é o MAIOR
+> Eu havia escrito "aumentar `ship` (1,9) e `mine` (1,55)". Os dois números estavam errados: `ship` é **2,75**, o maior dos pequenos; `mine` é 1,55, o menor. Nenhum **inimigo** fica abaixo de 16 px na borda. O que é pequeno são `mine` e `powerup`, que são obstáculo e pickup — e uma mina pequena pode ser intencional.
+
+**Conclusão revista:** não há problema de escala de inimigo. A tese original de "inimigo ilegível" não se sustenta nos números. O único efeito medido que degrada algo é a neblina:
 
 ## 🌫️ A neblina come o contraste no fundo
 
@@ -97,11 +101,11 @@ Então: aos 100 unidades o inimigo tem 14 px **e** 29% da cor já lavada pela ne
 
 ## 🎯 Os três candidatos a melhoria (medidos, não opinados)
 
-### 1. Escala dos inimigos pequenos — o mais barato
+### 1. ~~Escala dos inimigos~~ — DESCARTADO após medir
 
-`ship` (1,9) e `mine` (1,55) são os menores. Aumentar `baseSize` em 15–25% melhora a leitura a 60–100 u sem tocar em nada mais.
+Os números não confirmam. Nenhum inimigo fica abaixo de 16 px na borda da visão. Ver a correção acima.
 
-**Risco:** inimigo maior = hitbox visual maior que a hitbox real, ou colisão mais fácil. Precisa verificar que a colisão usa o mesmo `size`.
+**Verificado de passagem (útil para o futuro):** a colisão **não** usa o `baseSize` do sprite. Bala→inimigo usa `1.5 * spriteScale` (linha 467); jogador→inimigo usa `1.15 * min(1.12, spriteScale)` (linha 583), enquanto o `ship` desenha 2,75. Ou seja, **a hitbox já é menor que o visual** — o padrão correto de shmup. Mudar escala de sprite não quebraria colisão.
 
 ### 2. Contorno nos sprites — resolve o caso da espuma branca
 
@@ -125,18 +129,22 @@ Baixar `0.0058` para ~0.004 devolve contraste a 100+ unidades, mas **clareia o h
 
 ## 📋 Ordem de trabalho proposta
 
-Uma variável por vez, com prova visual do mesmo frame:
+**Nenhum item foi aprovado pelos números.** A escala está descartada. Restam dois, e os dois mudam algo que o Wellington já aprovou:
 
-| # | Mudança | Arquivo | Como provo |
-|---|---|---|---|
-| 1 | `baseSize` de ship/mine +20% | `Obstacles.tsx:708` | screenshot mesma posição, antes/depois |
-| 2 | contorno 1 px nos sprites < 2 u | a definir (shader) | screenshot + medição de frame time |
-| 3 | neblina 0.0058 → 0.004 | `RiverWorld.tsx:179` | screenshot do horizonte |
+| # | Mudança | Status |
+|---|---|---|
+| 1 | `baseSize` dos inimigos | ❌ descartado — a medição não confirma o problema |
+| 2 | contorno 1 px nos sprites | ⏸️ sem evidência de necessidade; exigiria shader novo |
+| 3 | neblina 0.0058 → 0.004 | ⏸️ único efeito medido, mas muda o clima aprovado |
 
-**Regra:** só passo para o item seguinte depois que o anterior for aprovado jogando. Se um piorar, reverto e não sigo.
+**Regra:** nada entra sem o Wellington apontar um incômodo concreto ao jogar, ou sem uma medição que prove degradação.
 
 ---
 
-## Pendência de verificação
+## Veredito
 
-Antes do item 1, confirmar **o que a colisão usa** — se `baseSize` alimenta a hitbox, aumentar o sprite sem ajustar a colisão cria a sensação de "passei raspando e morri" ou o inverso.
+O visual está bom. Três tentativas minhas de achar defeito por screenshot falharam, e a última foi desmentida pelos próprios números do código.
+
+**O esforço rende mais na Entrega 1 do `CRAZYGAMES_PLAN.md`** — tutorial de 15 s, 4 vidas iniciais, escudo de 3 s e near-miss. Isso move retenção, que é o que decide se o jogo é publicado.
+
+Se em algum momento o Wellington disser *"o inimigo some quando aparece longe"* ou *"não vejo o tiro sair"*, aí existe um item concreto para investigar — com o dado certo desta vez.

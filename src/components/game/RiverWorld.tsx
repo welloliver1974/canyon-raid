@@ -8,7 +8,7 @@ import { useGameStore, BIOMES } from '@/store/gameStore';
 import { flightBus } from '@/utils/flightBus';
 import { createChromaSpriteMaterial } from '@/utils/chromaKeyMaterial';
 import { getViewportProfile } from './riverGen';
-import { RIVER_OFFSET_X, RIVER_ZOOM_X } from '@/game/riverChannel';
+import { RIVER_OFFSET_X, RIVER_ZOOM_X, propMinX, propScaleFactor } from '@/game/riverChannel';
 
 const RIVER_REPEAT_Y = 5;
 const CLIFF_EXT_W = 28;
@@ -132,10 +132,15 @@ export const RiverWorld: React.FC = () => {
     riverMat.uniforms.uOffset.value.y = syncedOffsetY;
     canopyExtTex.offset.y = syncedOffsetY;
 
-    // Props costeiros posicionados fora do canal de água para qualquer largura
+    // Props costeiros FORA da água visível.
+    //
+    // Antes: `propMinX = riverPlaneW * 0.39`, calibrado para a água estreita de
+    // então (que ia até 0.225 do plano). Depois do recorte a água chega a 0.40,
+    // então 0.39 caía DENTRO do rio: árvores e moitas apareciam boiando na água
+    // e o jogador tentava pegá-las. Agora o limite deriva da largura visível.
+    const larguraMinProp = propMinX(profile.riverPlaneW);
     const basePropIdx = Math.floor(flightBus.jetZ / PROP_STEP);
-    const propMinX = profile.riverPlaneW * 0.39;
-    const propScaleFactor = profile.riverPlaneW / 56;
+    const escalaProp = propScaleFactor(profile.riverPlaneW);
     for (let i = 0; i < PROP_SLOTS; i++) {
       const mesh = propMeshRefs.current[i];
       if (!mesh) continue;
@@ -146,8 +151,8 @@ export const RiverWorld: React.FC = () => {
       if (Math.abs(sliceIdx) % 2 === 0) {
         mesh.visible = true;
         const isLeft = (hash & 1) === 0;
-        const offsetOut = ((hash >> 2) % 4) * 1.15 * propScaleFactor;
-        const xPos = isLeft ? -(propMinX + offsetOut) : propMinX + offsetOut;
+        const offsetOut = ((hash >> 2) % 4) * 1.15 * escalaProp;
+        const xPos = isLeft ? -(larguraMinProp + offsetOut) : larguraMinProp + offsetOut;
         const roll = (hash >> 5) % 10;
         if (roll < 7) {
           mesh.material = propMaterials.trees;

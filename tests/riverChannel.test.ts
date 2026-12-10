@@ -7,6 +7,8 @@ import {
   VISIBLE_WATER_FRACTION,
   channelHalfWidth,
   clampToWater,
+  propMinX,
+  propScaleFactor,
 } from '../src/game/riverChannel';
 
 type TestFn = () => void;
@@ -73,6 +75,44 @@ test('plano inválido não gera largura negativa', () => {
   for (const v of [0, -5, NaN]) {
     const r = channelHalfWidth(v as number);
     assert.ok(Number.isFinite(r) && r >= 1.2, `plano ${String(v)} deu ${r}`);
+  }
+});
+
+// ------------------------------------------------------ props fora da água
+
+test('props decorativos ficam FORA da água visível', () => {
+  // Bug reportado jogando: vegetação aparecia boiando no rio e parecia item
+  // coletável. `propMinX` era `plano * 0.39`, calibrado para a água estreita
+  // antiga; depois do recorte a água chega a 0.4025 do plano.
+  for (const [nome, plano] of Object.entries(PLANOS)) {
+    const aguaAte = (plano * VISIBLE_WATER_FRACTION) / 2;
+    assert.ok(
+      propMinX(plano) > aguaAte,
+      `${nome}: prop em ${propMinX(plano).toFixed(2)} está dentro da água (até ${aguaAte.toFixed(2)})`,
+    );
+  }
+});
+
+test('o bug antigo é reproduzível: 0.39 do plano caía dentro da água', () => {
+  for (const [nome, plano] of Object.entries(PLANOS)) {
+    const antigo = plano * 0.39;
+    const aguaAte = (plano * VISIBLE_WATER_FRACTION) / 2;
+    assert.ok(antigo < aguaAte, `${nome}: o bug não se reproduz`);
+  }
+});
+
+test('props mantêm uma faixa de pedra visível entre a água e eles', () => {
+  for (const [nome, plano] of Object.entries(PLANOS)) {
+    const aguaAte = (plano * VISIBLE_WATER_FRACTION) / 2;
+    const folga = propMinX(plano) - aguaAte;
+    assert.ok(folga > 0.5, `${nome}: folga de só ${folga.toFixed(2)} un`);
+  }
+});
+
+test('propScaleFactor e propMinX sobrevivem a plano inválido', () => {
+  for (const v of [0, -5, NaN]) {
+    assert.ok(Number.isFinite(propMinX(v as number)));
+    assert.ok(Number.isFinite(propScaleFactor(v as number)));
   }
 });
 

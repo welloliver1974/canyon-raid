@@ -51,3 +51,23 @@ export function clampToWater(offsetFromCenter: number, limit: number): number {
   const lim = Number.isFinite(limit) && limit > 0 ? limit : 1.2;
   return Math.max(-lim, Math.min(lim, offsetFromCenter));
 }
+
+/**
+ * Distância mínima do centro em que props DECORATIVOS (árvores, moitas,
+ * bunkers) podem ficar.
+ *
+ * Antes era `plano * 0.39`, calibrado para a água estreita de então (que ia até
+ * 0.225 do plano). Depois do recorte a água chega a 0.4025, então 0.39 caía
+ * DENTRO do rio: vegetação aparecia boiando na água e parecia coletável — o
+ * jogador tentava pegar e não conseguia.
+ */
+export function propMinX(riverPlaneW: number): number {
+  if (!Number.isFinite(riverPlaneW) || riverPlaneW <= 0) return 1;
+  return (VISIBLE_WATER_FRACTION / 2) * riverPlaneW + riverPlaneW * 0.055;
+}
+
+/** Escala dos props, proporcional ao plano do rio. */
+export function propScaleFactor(riverPlaneW: number): number {
+  if (!Number.isFinite(riverPlaneW) || riverPlaneW <= 0) return 1;
+  return riverPlaneW / 56;
+}

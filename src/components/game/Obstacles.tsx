@@ -12,6 +12,7 @@ import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { scrapForKill } from '@/game/economy';
+import { portalHappyTime } from '@/platform/portal';
 import { edgeArrowPosition, isOnScreen, nearestFuelAhead } from '@/game/juice';
 import {
   aimVx,
@@ -653,6 +654,7 @@ export const Obstacles: React.FC = () => {
 
             if (ent.kind === 'boss') {
               store.unlockAchievement('a4');
+              portalHappyTime();
             }
             if (ent.kind === 'bridge' || ent.kind === 'boss') {
               // Flash branco: o HUD desenha por CSS, sem custo de post-processing.

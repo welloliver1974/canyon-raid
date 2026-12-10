@@ -32,6 +32,12 @@ import { flightBus } from '@/utils/flightBus';
 import { HangarPanel } from './HangarPanel';
 import { flashOpacity } from '@/game/juice';
 import { soundEngine } from '@/utils/soundEngine';
+import {
+  configurePortalRuntime,
+  initPortal,
+  portalGameplayStart,
+  portalGameplayStop,
+} from '@/platform/portal';
 
 export const HUD: React.FC = () => {
   const status = useGameStore((s) => s.status);
@@ -113,11 +119,44 @@ export const HUD: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [recentAchievement, clearRecentAchievement]);
 
+  // Portal: init + gameplayStart/Stop seguem o estado real do jogo, não o menu.
+  useEffect(() => {
+    configurePortalRuntime({
+      setGameMuted: (m) => soundEngine.setMuted(m || useGameStore.getState().isMuted),
+      pauseGame: () => {
+        if (useGameStore.getState().status === 'playing') useGameStore.getState().togglePause();
+      },
+      resumeGame: () => {
+        if (useGameStore.getState().status === 'paused') useGameStore.getState().togglePause();
+      },
+    });
+    void initPortal();
+    // Pausa/mute vindos do portal (GameDistribution dispara eventos próprios).
+    const onPause = () => {
+      configurePortalRuntime({});
+      if (useGameStore.getState().status === 'playing') useGameStore.getState().togglePause();
+    };
+    const onStart = () => {
+      if (useGameStore.getState().status === 'paused') useGameStore.getState().togglePause();
+    };
+    window.addEventListener('canyon-sdk-pause', onPause);
+    window.addEventListener('canyon-sdk-start', onStart);
+    return () => {
+      window.removeEventListener('canyon-sdk-pause', onPause);
+      window.removeEventListener('canyon-sdk-start', onStart);
+    };
+  }, []);
+
+  // gameplayStart só quando o jogador está de fato jogando.
+  useEffect(() => {
+    if (status === 'playing') portalGameplayStart();
+    else portalGameplayStop();
+  }, [status]);
+
   const handleStart = () => {
     soundEngine.unlock();
     startGame();
   };
-
   const handleResume = () => {
     soundEngine.unlock();
     togglePause();

@@ -10,3 +10,6 @@ next-env.d.ts
 
 # Saida compilada dos testes (scripts/run-tests.mjs)
 .tmp-test/
+
+# Assets de submissao: PNGs grandes, regenerados por scripts/portal_assets.py
+portal-assets/*.png

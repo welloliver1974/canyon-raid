@@ -7,7 +7,7 @@ name: build
 # sync when changing the Android SDK block: `setup-android@v3` fails on these
 # runners, so the SDK is installed directly.
 #
-# No test suite in this project: verify runs typecheck + build only.
+# verify runs typecheck + tests + build.
 
 env:
   APP_SLUG: Canyon-Strike-25D
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   verify:
-    name: typecheck + web build
+    name: typecheck + tests + web build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,11 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
+      # O projeto passou a ter suite de testes (tests/nearMiss.test.ts). O passo
+      # entrou junto: sem ele o gate aceitaria logica quebrada.
+      - name: Tests
+        run: npm test
+
       - name: Web export
         run: npm run build
       - uses: actions/upload-artifact@v4

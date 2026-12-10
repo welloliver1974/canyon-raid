@@ -11,6 +11,7 @@ import { soundEngine } from '@/utils/soundEngine';
 import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
+import { scrapForKill } from '@/game/economy';
 
 type EntityKind =
   | 'ship'
@@ -212,6 +213,9 @@ export const Obstacles: React.FC = () => {
     const store = useGameStore.getState();
     const profile = getViewportProfile(flightBus.viewportAspect);
     const spriteScale = profile.spriteScale;
+    // Sucata segue o mesmo espirito do score: storm rende mais, endless cresce.
+    const modeScrapMult =
+      store.mode === 'storm' ? 1.25 : store.mode === 'infinite' ? 1 + Math.min(1.0, (store.sector - 1) * 0.15) : 1;
 
     // Pool de Projéteis
     for (let i = 0; i < MAX_BULLETS; i++) {
@@ -495,10 +499,12 @@ export const Obstacles: React.FC = () => {
                 : 80;
             if (ent.kind === 'fuel') {
               store.addScore(pts);
+              store.addScrap(scrapForKill('fuel', modeScrapMult));
             } else {
               const mult = flightBus.registerHitCombo();
               store.addScore(pts * mult);
               store.registerKill(isBridgeOrBoss);
+              store.addScrap(scrapForKill(ent.kind, modeScrapMult));
             }
             flightBus.spawnExplosion(
               ent.x,

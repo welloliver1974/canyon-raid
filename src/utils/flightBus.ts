@@ -37,6 +37,11 @@ export const flightBus = {
   shieldTimer: 0,
   /** Fila de "quase!" consumida pelo HUD. Nao e' estado de jogo, so de apresentacao. */
   nearMissQueue: [] as Array<'bank' | 'enemy'>,
+  /**
+   * Capacidade do tanque, derivada do upgrade `tank`. Fica no flightBus (e nao no
+   * store) porque o useFrame lê a cada frame e nao pode pagar re-render.
+   */
+  fuelCapacity: 100,
   spreadTimer: 0,
   shake: 0,
   distanceTraveled: 0,

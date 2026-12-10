@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { useGameStore } from '@/store/gameStore';
+import { useGameStore, STARTING_LIVES } from '@/store/gameStore';
 import { flightBus } from '@/utils/flightBus';
 import { createChromaSpriteMaterial } from '@/utils/chromaKeyMaterial';
 import { soundEngine } from '@/utils/soundEngine';
@@ -12,6 +12,7 @@ import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { bankNearMiss } from '@/game/nearMiss';
+import { effectsOf } from '@/game/economy';
 
 function createSoftShadowTexture(): THREE.CanvasTexture {
   const size = 128;
@@ -86,6 +87,7 @@ export const JetPlayer: React.FC = () => {
   const lowFuelBeepTimer = useRef(0);
   const dyingTimerRef = useRef(0);
   const nearMissCooldown = useRef(0);
+  const upgradeEffectsRef = useRef(effectsOf({ hull: 0, tank: 0, engine: 0, weapons: 0, luck: 0 }, 4));
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
@@ -123,6 +125,14 @@ export const JetPlayer: React.FC = () => {
   useEffect(() => {
     flightBus.reset();
     vxRef.current = 0;
+
+    // Aplica os upgrades comprados no Hangar. Roda no reset (inicio de partida),
+    // nao por frame: os efeitos sao constantes durante toda a corrida.
+    const upg = useGameStore.getState().upgrades;
+    const fx = effectsOf(upg, STARTING_LIVES);
+    flightBus.fuelCapacity = fx.fuelCapacity;
+    flightBus.fuel = fx.fuelCapacity;
+    upgradeEffectsRef.current = fx;
   }, [resetCounter]);
 
   useEffect(() => {
@@ -221,7 +231,7 @@ export const JetPlayer: React.FC = () => {
     }
     moveX = THREE.MathUtils.clamp(moveX, -1.2, 1.2);
 
-    const targetVx = moveX * profile.jetLateralSpeed;
+    const targetVx = moveX * profile.jetLateralSpeed * upgradeEffectsRef.current.speedMultiplier;
     vxRef.current = THREE.MathUtils.lerp(vxRef.current, targetVx, Math.min(1, dt * 18));
 
     const throttle = THREE.MathUtils.clamp(
@@ -269,10 +279,10 @@ export const JetPlayer: React.FC = () => {
     // 3. Consumo & Abastecimento contínuo arcade
     const refuelingNow = flightBus.isRefueling;
     if (refuelingNow) {
-      flightBus.fuel = Math.min(100, flightBus.fuel + dt * 60);
+      flightBus.fuel = Math.min(flightBus.fuelCapacity, flightBus.fuel + dt * 60);
       refuelSoundTimer.current -= dt;
       if (refuelSoundTimer.current <= 0) {
-        soundEngine.playRefuelTick(flightBus.fuel / 100);
+        soundEngine.playRefuelTick(flightBus.fuel / Math.max(1, flightBus.fuelCapacity));
         refuelSoundTimer.current = 0.075;
       }
     } else {

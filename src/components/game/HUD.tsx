@@ -29,6 +29,7 @@ import {
   getDamageReasonLabel,
 } from '@/i18n/strings';
 import { flightBus } from '@/utils/flightBus';
+import { HangarPanel } from './HangarPanel';
 import { soundEngine } from '@/utils/soundEngine';
 
 export const HUD: React.FC = () => {
@@ -79,6 +80,9 @@ export const HUD: React.FC = () => {
   const comboPillRef = useRef<HTMLDivElement>(null);
   // Toast de "quase!": mostrado/escondido direto no DOM, sem state por frame.
   const nearMissRef = useRef<HTMLDivElement>(null);
+  const checkDailyBonus = useGameStore((s) => s.checkDailyBonus);
+  const dailyBonusMessage = useGameStore((s) => s.dailyBonusMessage);
+  const clearDailyBonusMessage = useGameStore((s) => s.clearDailyBonusMessage);
   const nearMissUntil = useRef(0);
 
   useEffect(() => {
@@ -113,6 +117,18 @@ export const HUD: React.FC = () => {
     togglePause();
   };
 
+  // Uma vez ao montar: se o dia virou, credita o bonus diario e mostra a mensagem.
+  useEffect(() => {
+    checkDailyBonus();
+  }, [checkDailyBonus]);
+
+  // A mensagem some sozinha em 6 s.
+  useEffect(() => {
+    if (!dailyBonusMessage) return;
+    const id = window.setTimeout(clearDailyBonusMessage, 6000);
+    return () => window.clearTimeout(id);
+  }, [dailyBonusMessage, clearDailyBonusMessage]);
+
   const handleLaunchFromReady = () => {
     soundEngine.unlock();
     resumeFromReady();
@@ -123,7 +139,11 @@ export const HUD: React.FC = () => {
     let raf = 0;
     const syncHud60Hz = () => {
       if (fuelBarRef.current) {
-        fuelBarRef.current.style.width = `${flightBus.fuel}%`;
+        // `fuel` agora vai de 0 ate `fuelCapacity` (com upgrade de tanque passa de
+        // 100). A barra e' percentual, entao normaliza pela capacidade, senao
+        // transborda o container.
+        const pct = (flightBus.fuel / Math.max(1, flightBus.fuelCapacity)) * 100;
+        fuelBarRef.current.style.width = `${Math.min(100, Math.max(0, pct))}%`;
       }
       if (spreadPillRef.current) {
         if (flightBus.spreadTimer > 0) {
@@ -438,6 +458,14 @@ export const HUD: React.FC = () => {
                   ))}
                 </div>
               </div>
+
+              {dailyBonusMessage && (
+                <div className="mb-2 rounded-lg border border-amber-400/60 bg-amber-500/15 px-3 py-1.5 text-center text-[11px] font-black uppercase tracking-wider text-amber-300">
+                  {dailyBonusMessage}
+                </div>
+              )}
+
+              <HangarPanel />
 
               {/* Controle Mobile & Qualidade */}
               <div className="mb-3 grid grid-cols-2 gap-2 text-left">

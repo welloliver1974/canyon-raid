@@ -115,6 +115,18 @@ export const en = {
   tutorialFuel: 'FLY OVER FUEL to refuel',
   tutorialSkip: 'SKIP',
   tutorialDone: 'Ready. Launch!',
+
+  // Hangar / upgrades
+  upg_hull: 'Hull',
+  upg_hull_desc: '+1 max life per level',
+  upg_tank: 'Tank',
+  upg_tank_desc: '+20% fuel capacity per level',
+  upg_engine: 'Engine',
+  upg_engine_desc: '+15% speed per level',
+  upg_weapons: 'Weapons',
+  upg_weapons_desc: '-15% fire cooldown per level',
+  upg_luck: 'Luck',
+  upg_luck_desc: '+10% drop rate per level',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -234,6 +246,18 @@ export const pt: Record<StringKey, string> = {
   tutorialFuel: 'SOBREVOE o FUEL para abastecer',
   tutorialSkip: 'PULAR',
   tutorialDone: 'Pronto. Decolar!',
+
+  // Hangar / upgrades
+  upg_hull: 'Casco',
+  upg_hull_desc: '+1 vida máxima por nível',
+  upg_tank: 'Tanque',
+  upg_tank_desc: '+20% de combustível por nível',
+  upg_engine: 'Motor',
+  upg_engine_desc: '+15% de velocidade por nível',
+  upg_weapons: 'Armas',
+  upg_weapons_desc: '-15% de recarga por nível',
+  upg_luck: 'Sorte',
+  upg_luck_desc: '+10% de chance de drop por nível',
 };
 
 export const strings: Record<Language, Record<StringKey, string>> = { en, pt };

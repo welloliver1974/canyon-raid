@@ -7,3 +7,6 @@ tenta esse
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Saida compilada dos testes (scripts/run-tests.mjs)
+.tmp-test/

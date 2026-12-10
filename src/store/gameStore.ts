@@ -1,4 +1,13 @@
 import { create } from 'zustand';
+import {
+  type UpgradeBranch,
+  type Upgrades,
+  buyUpgradeLevel,
+  computeDailyBonus,
+  normalizeUpgrades,
+  scrapForKill,
+  todayIso,
+} from '@/game/economy';
 import { flightBus } from '@/utils/flightBus';
 import { soundEngine } from '@/utils/soundEngine';
 import { Language, strings, getBiomeName } from '@/i18n/strings';
@@ -91,7 +100,7 @@ const STORAGE_KEY = 'canyon_strike_v2';
  * vidas nos primeiros 40 s e nao chegava a ver o primeiro chefe, que e' o gancho do jogo.
  * Alterar aqui muda o estado inicial e o startGame de uma vez.
  */
-const STARTING_LIVES = 4;
+export const STARTING_LIVES = 4;
 
 interface PersistedData {
   highScores?: number[];
@@ -103,7 +112,16 @@ interface PersistedData {
   language?: Language;
   unlockedAchievements?: string[];
   hasSeenTutorial?: boolean;
+  // Entrega 2 — todos opcionais de proposito: um save antigo (canyon_strike_v2)
+  // nao tem estes campos e precisa carregar sem zerar nada.
+  scrap?: number;
+  totalScrapEarned?: number;
+  upgrades?: Partial<Upgrades>;
+  lastLoginDate?: string;
+  loginStreak?: number;
 }
+
+
 
 function loadPersisted(): PersistedData {
   if (typeof window === 'undefined') return {};
@@ -129,6 +147,11 @@ function savePersisted(state: GameStore): void {
       language: state.language,
       unlockedAchievements: state.achievements.filter((a) => a.unlocked).map((a) => a.id),
       hasSeenTutorial: state.hasSeenTutorial,
+      scrap: state.scrap,
+      totalScrapEarned: state.totalScrapEarned,
+      upgrades: state.upgrades,
+      lastLoginDate: state.lastLoginDate,
+      loginStreak: state.loginStreak,
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -171,6 +194,18 @@ interface GameStore {
   tutorialStep: number;
   hasSeenTutorial: boolean;
 
+  /** Sucata disponivel para gastar no Hangar. */
+  scrap: number;
+  /** Sucata acumulada na vida toda (para conquistas e futuro leaderboard). */
+  totalScrapEarned: number;
+  upgrades: Upgrades;
+  /** Data ISO (YYYY-MM-DD) do ultimo bonus diario coletado. */
+  lastLoginDate: string;
+  /** Sequencia atual do bonus diario, 1..7. */
+  loginStreak: number;
+  /** Recompensa do dia a mostrar no menu, se houver. */
+  dailyBonusMessage: string | null;
+
   setMode: (mode: GameMode) => void;
   setControlScheme: (scheme: ControlScheme) => void;
   setAutoFire: (val: boolean) => void;
@@ -200,6 +235,10 @@ interface GameStore {
   unlockAchievement: (id: string) => void;
   advanceTutorial: () => void;
   skipTutorial: () => void;
+  addScrap: (amount: number) => void;
+  buyUpgrade: (branch: UpgradeBranch) => boolean;
+  checkDailyBonus: () => void;
+  clearDailyBonusMessage: () => void;
 }
 
 const BIOME_ORDER: BiomeId[] = ['emerald', 'sunset', 'storm', 'night'];
@@ -230,6 +269,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
   nextExtraLifeScore: 5000,
   tutorialStep: 0,
   hasSeenTutorial: initialPersisted.hasSeenTutorial ?? false,
+  scrap: typeof initialPersisted.scrap === 'number' ? Math.max(0, initialPersisted.scrap) : 0,
+  totalScrapEarned:
+    typeof initialPersisted.totalScrapEarned === 'number'
+      ? Math.max(0, initialPersisted.totalScrapEarned)
+      : 0,
+  upgrades: normalizeUpgrades(initialPersisted.upgrades),
+  lastLoginDate: initialPersisted.lastLoginDate ?? '',
+  loginStreak: typeof initialPersisted.loginStreak === 'number' ? initialPersisted.loginStreak : 0,
+  dailyBonusMessage: null,
   kills: 0,
   bridgesDestroyed: 0,
   isNewRecord: false,
@@ -472,4 +520,42 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ tutorialStep: 0, hasSeenTutorial: true });
     savePersisted(get());
   },
+
+  addScrap: (amount) => {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const s = get();
+    const ganho = Math.round(amount);
+    set({ scrap: s.scrap + ganho, totalScrapEarned: s.totalScrapEarned + ganho });
+    savePersisted(get());
+  },
+
+  buyUpgrade: (branch) => {
+    const s = get();
+    const r = buyUpgradeLevel(branch, s.upgrades, s.scrap);
+    if (!r.bought) return false;
+    set({ upgrades: r.upgrades, scrap: r.scrap });
+    savePersisted(get());
+    return true;
+  },
+
+  /**
+   * Roda uma vez ao abrir o menu. Se o dia virou, credita o bonus e guarda a
+   * mensagem para o menu mostrar. Idempotente dentro do mesmo dia.
+   */
+  checkDailyBonus: () => {
+    const s = get();
+    const bonus = computeDailyBonus(s.lastLoginDate, s.loginStreak);
+    if (bonus.alreadyClaimed) return;
+
+    set({
+      lastLoginDate: todayIso(),
+      loginStreak: bonus.streak,
+      scrap: s.scrap + bonus.scrap,
+      totalScrapEarned: s.totalScrapEarned + bonus.scrap,
+      dailyBonusMessage: bonus.message,
+    });
+    savePersisted(get());
+  },
+
+  clearDailyBonusMessage: () => set({ dailyBonusMessage: null }),
 }));

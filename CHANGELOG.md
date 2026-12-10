@@ -1,5 +1,35 @@
 # Changelog — Canyon Strike 2.5D (`com.canyonstrike.hd`)
 
+## [1.2.0] — 2026-12-09
+
+- **Combate inimigo de verdade (o buraco maior do jogo):** até aqui **nenhum**
+  inimigo atirava — `spawnBullet(..., isEnemy=true)` nunca era chamado. A única
+  forma de perder vida era colidir de frente, então ficar parado no centro do rio
+  era seguro. Agora:
+  - Helicópteros, caças e o chefe atiram, com cadência que encurta por setor e
+    piso para não virar parede de projétil.
+  - Mira com antecipação parcial limitada a 55% da velocidade (perseguição cheia
+    é injusta de esquivar).
+  - Projétil inimigo é menor que o do jogador — a distinção visual é o tamanho.
+  - Chefe endurece a cada aparição: 12 HP no setor 4, 15 no 8, teto em 30.
+  - Três padrões de salva (`fan`, `aimed`, `curtain`) alternando por aparição.
+  - Esquadrilhas em V a partir do setor 2.
+  - `playHit` (flash de acerto) separado da explosão de morte; `playEnemyShot`.
+  - Motivo de queda `Enemy Fire` / `Tiro Inimigo` no game over.
+- **Juice com medição:** trail do jato em `InstancedMesh` de 18 quads e números
+  flutuantes de pontos no DOM. Medido A/B no mesmo renderer: **sem diferença de
+  FPS**. Kill switch em `flightBus.trailEnabled`.
+- **Wrapper de portal:** `src/platform/portal.ts` para CrazyGames v3 e
+  GameDistribution — detecção por host, init que nunca lança, `gameplayStart/Stop`,
+  `happytime`, e `requestAd` onde `adError` **não** recompensa. O SDK externo só é
+  baixado quando o host é do portal (fora dele o init do CrazyGames espera 7 s).
+- **Pacote de submissão:** `portal-assets/` com ícone 512×512, cards 512×384 e
+  200×120, quatro screenshots 1280×720 e descrições EN/PT.
+- **Testes:** 79 casos em 6 suítes (`npm test`), todos no gate do CI.
+  Dois bugs reais pegos por teste: `enemyFireInterval` devolvia `NaN` com setor
+  inválido, e `detectPortal` aceitava `notcrazygames.com` como portal.
+
+
 ## [1.1.0] — 2026-12-02
 - **Polimento Comercial & Extras Arcade Clássicos:**
   - **Vida Extra (`1-UP`):** ganho automático de `+1` vida a cada `5.000` pontos (limite de 5 vidas) com arpejo retrô `playExtraLife()` (`soundEngine.ts`) e banner `+1 VIDA EXTRA (1-UP)!`.

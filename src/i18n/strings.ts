@@ -39,7 +39,7 @@ export const en = {
   languageLabel: 'Language',
   launchMission: 'Launch Mission',
   achievements: 'Achievements',
-  keyboardHint: 'Keys: Arrows / WASD • Space/Z fire • P/Esc pause • v1.1.0',
+  keyboardHint: 'Keys: Arrows / WASD • Space/Z fire • P/Esc pause • v1.2.0',
   localTop5: 'Local Top 5:',
 
   // Menu de Pausa
@@ -171,7 +171,7 @@ export const pt: Record<StringKey, string> = {
   languageLabel: 'Idioma',
   launchMission: 'Decolar Missão',
   achievements: 'Conquistas',
-  keyboardHint: 'Teclado: Setas / WASD • Espaço/Z atira • P/Esc pausa • v1.1.0',
+  keyboardHint: 'Teclado: Setas / WASD • Espaço/Z atira • P/Esc pausa • v1.2.0',
   localTop5: 'Top 5 Local:',
 
   // Menu de Pausa

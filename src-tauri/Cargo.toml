@@ -1,6 +1,6 @@
 [package]
 name = "canyon_strike_25d"
-version = "1.0.0"
+version = "1.2.0"
 description = "Canyon Strike 2.5D"
 authors = ["Canyon Strike Team"]
 license = ""

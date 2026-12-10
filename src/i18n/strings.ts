@@ -106,6 +106,7 @@ export const en = {
   dmgMine: 'Naval Mine',
   dmgBridge: 'Armored Bridge',
   dmgBoss: 'Battleship',
+  dmgBullet: 'Enemy Fire',
   dmgCollision: 'Collision',
 
   // Tutorial
@@ -237,6 +238,7 @@ export const pt: Record<StringKey, string> = {
   dmgMine: 'Mina Naval',
   dmgBridge: 'Ponte Blindada',
   dmgBoss: 'Encouraçado',
+  dmgBullet: 'Tiro Inimigo',
   dmgCollision: 'Colisão',
 
   // Tutorial
@@ -323,6 +325,9 @@ const DAMAGE_KEY_BY_ALIAS: Record<string, StringKey> = {
   boss: 'dmgBoss',
   Encouraçado: 'dmgBoss',
   Battleship: 'dmgBoss',
+  bullet: 'dmgBullet',
+  'Tiro Inimigo': 'dmgBullet',
+  'Enemy Fire': 'dmgBullet',
   collision: 'dmgCollision',
   'Colisão': 'dmgCollision',
   Collision: 'dmgCollision',

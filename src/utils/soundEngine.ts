@@ -332,6 +332,52 @@ class SoundEngine {
       osc.stop(now + idx * 0.065 + 0.23);
     });
   }
+
+  /**
+   * Impacto de acerto no inimigo (não é morte): pulso curto e abafado, mais
+   * grave que o canhão para não confundir com o disparo.
+   */
+  public playHit(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(120, now + 0.05);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, now);
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.002, now + 0.06);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
+  /**
+   * Projétil inimigo passando perto. Tom curto e seco, diferente do near-miss de
+   * margem, para o jogador distinguir "raspou na pedra" de "quase levou tiro".
+   */
+  public playEnemyShot(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.07);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
 }
 
 export const soundEngine = new SoundEngine();

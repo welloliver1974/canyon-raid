@@ -57,6 +57,13 @@ export const flightBus = {
   fuelOffscreen: null as { x: number; y: number; dist: number } | null,
   spreadTimer: 0,
   shake: 0,
+  /**
+   * Contador de diagnóstico: quantas salvas inimigas saíram desde o início da
+   * partida. Serve para provar no navegador que o tiro inimigo dispara de
+   * verdade — teste unitário garante a regra, não que o caminho execute.
+   */
+  enemyShotsFired: 0,
+  enemyBulletsHit: 0,
   distanceTraveled: 0,
   comboCount: 0,
   comboTimer: 0,
@@ -123,6 +130,8 @@ export const flightBus = {
     this.comboMult = 1;
     this.dragTargetX = null;
     this.dragThrottle = 0;
+    this.enemyShotsFired = 0;
+    this.enemyBulletsHit = 0;
     for (const b of this.bullets) b.active = false;
     for (const p of this.particles) p.active = false;
     this.nearMissQueue.length = 0;

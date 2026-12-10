@@ -13,6 +13,14 @@ import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { scrapForKill } from '@/game/economy';
 import { edgeArrowPosition, isOnScreen, nearestFuelAhead } from '@/game/juice';
+import {
+  aimVx,
+  bossHpForSector,
+  createEnemyVolley,
+  enemyFireInterval,
+  shouldEnemyFire,
+  vFormation,
+} from '@/game/combat';
 
 type EntityKind =
   | 'ship'
@@ -36,6 +44,10 @@ interface ActiveEntity {
   powerType?: 'spread' | 'shield';
   islandW?: number;
   islandL?: number;
+  /** Segundos restantes até o próximo disparo (só heli/jet/boss). */
+  cooldown?: number;
+  /** Contador de salvas do chefe, escolhe o padrão de tiro. */
+  volley?: number;
 }
 
 function createFuelBadgeTexture(): THREE.CanvasTexture {
@@ -227,11 +239,32 @@ export const Obstacles: React.FC = () => {
         b.x += b.vx * dt;
         b.z += b.vz * dt;
         if (Math.abs(b.z - flightBus.jetZ) > 65) b.active = false;
+        // Tiro inimigo acertando o caça. O raio é generoso (1.0) de propósito:
+        // com a câmera alta o jogador perde a referência do tamanho real.
+        if (b.isEnemy && b.active && flightBus.shieldTimer <= 0) {
+          const dx = Math.abs(b.x - flightBus.jetX);
+          const dz = Math.abs(b.z - flightBus.jetZ);
+          if (dx < 1.0 * spriteScale && dz < 1.0) {
+            b.active = false;
+            flightBus.enemyBulletsHit += 1;
+            flightBus.spawnExplosion(flightBus.jetX, flightBus.jetY, flightBus.jetZ, 28, 0);
+            flightBus.shake = 0.9;
+            soundEngine.playExplosion(true);
+            triggerHaptic([100, 50, 140]);
+            store.loseLife(getDamageReasonLabel('bullet', store.language));
+            return;
+          }
+        }
       }
       if (bulletInstRef.current) {
         if (b.active) {
           dummy.position.set(b.x, 1.9, b.z);
-          dummy.scale.set(0.22 * spriteScale, 0.14 * spriteScale, 1.75 * spriteScale);
+          // Tiro inimigo é menor e mais curto: o jogador distingue pelo tamanho.
+          if (b.isEnemy) {
+            dummy.scale.set(0.17 * spriteScale, 0.11 * spriteScale, 0.95 * spriteScale);
+          } else {
+            dummy.scale.set(0.22 * spriteScale, 0.14 * spriteScale, 1.75 * spriteScale);
+          }
         } else {
           dummy.position.set(0, -30, 0);
           dummy.scale.set(0.01, 0.01, 0.01);
@@ -287,7 +320,8 @@ export const Obstacles: React.FC = () => {
         const bSlice = sampleRiverAtZ(bridgeTargetZ, nextBridgeSectorRef.current);
         const bMidX = (bSlice.leftBankX + bSlice.rightBankX) / 2;
         const isBossSector = nextBridgeSectorRef.current % 4 === 0;
-        const maxHp = isBossSector ? 12 : 3;
+        // O chefe endurece a cada aparição; teto em 30 para não virar saco de pancada.
+        const maxHp = isBossSector ? bossHpForSector(nextBridgeSectorRef.current) : 3;
 
         entitiesRef.current.push({
           id: nextEntityId.current++,
@@ -297,6 +331,8 @@ export const Obstacles: React.FC = () => {
           vx: 0,
           hp: maxHp,
           maxHp,
+          cooldown: isBossSector ? 2.0 : undefined,
+          volley: 0,
         });
         if (isBossSector) store.setBossStatus(maxHp, maxHp);
 
@@ -347,6 +383,22 @@ export const Obstacles: React.FC = () => {
           hp: 1,
           maxHp: 1,
         });
+      } else if (idxCount % 10 === 4 && store.sector >= 2) {
+        // Esquadrilha em V: três helis entram juntas abertas em asa. Variação de
+        // formação é o que faz o jogador ler "onda" em vez de inimigos soltos.
+        const slots = vFormation(3, 3.4, 2.4);
+        for (const slot of slots) {
+          entitiesRef.current.push({
+            id: nextEntityId.current++,
+            kind: 'heli',
+            x: Math.max(slice.leftBankX + 1.6, Math.min(slice.rightBankX - 1.6, spawnX + slot.x)),
+            z: z + slot.z,
+            vx: (Math.random() > 0.5 ? 1 : -1) * (2.4 + store.sector * 0.24),
+            hp: 1,
+            maxHp: 1,
+            cooldown: enemyFireInterval('heli', store.sector) * (0.7 + Math.random() * 0.6),
+          });
+        }
       } else if (idxCount % 3 === 1) {
         entitiesRef.current.push({
           id: nextEntityId.current++,
@@ -358,8 +410,10 @@ export const Obstacles: React.FC = () => {
           maxHp: 1,
         });
       } else {
+        // Tabela de spawn: antes 44% dos inimigos atiravam; com tiro inimigo
+        // ligado isso ficou raro demais para o jogador sentir a ameaça.
         const roll = Math.random();
-        if (roll < 0.34) {
+        if (roll < 0.24) {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'ship',
@@ -369,7 +423,7 @@ export const Obstacles: React.FC = () => {
             hp: 1,
             maxHp: 1,
           });
-        } else if (roll < 0.66) {
+        } else if (roll < 0.58) {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'heli',
@@ -378,8 +432,9 @@ export const Obstacles: React.FC = () => {
             vx: (Math.random() > 0.5 ? 1 : -1) * (2.6 + store.sector * 0.26),
             hp: 1,
             maxHp: 1,
+            cooldown: enemyFireInterval('heli', store.sector) * (0.6 + Math.random() * 0.8),
           });
-        } else if (roll < 0.82) {
+        } else if (roll < 0.70) {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'mine',
@@ -389,7 +444,7 @@ export const Obstacles: React.FC = () => {
             hp: 1,
             maxHp: 1,
           });
-        } else if (roll < 0.94) {
+        } else if (roll < 0.90) {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'jet',
@@ -398,6 +453,7 @@ export const Obstacles: React.FC = () => {
             vx: spawnX > 0 ? -5.6 : 5.6,
             hp: 1,
             maxHp: 1,
+            cooldown: enemyFireInterval('jet', store.sector) * (0.3 + Math.random() * 0.5),
           });
         } else {
           entitiesRef.current.push({
@@ -449,6 +505,44 @@ export const Obstacles: React.FC = () => {
         grp.position.x = ent.x;
       }
 
+      // Disparo inimigo (heli / jet / boss). Só enquanto o caça está vivo e o
+      // projétil tem para onde ir — `distAhead > 0` já garante que o inimigo
+      // não atira pelas costas.
+      if (store.status === 'playing' && (ent.kind === 'heli' || ent.kind === 'jet' || ent.kind === 'boss')) {
+        const kind = ent.kind as 'heli' | 'jet' | 'boss';
+        if (ent.cooldown === undefined) {
+          ent.cooldown = enemyFireInterval(kind, store.sector);
+        }
+        ent.cooldown -= dt;
+        const distAhead = flightBus.jetZ - ent.z;
+        if (
+          shouldEnemyFire(kind, store.sector, distAhead, ent.cooldown) &&
+          flightBus.shieldTimer <= 0
+        ) {
+          const bulletSpeed = kind === 'boss' ? 26 : kind === 'jet' ? 32 : 24;
+          const volleyIdx = ent.volley ?? 0;
+          const shots = createEnemyVolley(kind, store.sector, volleyIdx, bulletSpeed);
+          const aim = kind === 'boss' ? 0 : aimVx(ent.x, flightBus.jetX, distAhead, bulletSpeed);
+          let fired = false;
+          for (const shot of shots) {
+            const vx = kind === 'boss' ? shot.vx : aim + shot.vx;
+            const before = flightBus.bullets.filter((b) => !b.active).length;
+            flightBus.spawnBullet(ent.x + shot.offsetX, ent.z + 0.6, vx, bulletSpeed, true);
+            const after = flightBus.bullets.filter((b) => !b.active).length;
+            if (after < before) fired = true;
+          }
+          if (fired) {
+            ent.volley = volleyIdx + 1;
+            ent.cooldown = enemyFireInterval(kind, store.sector);
+            flightBus.enemyShotsFired += 1;
+            if (kind === 'jet' || kind === 'boss') soundEngine.playEnemyShot();
+          } else {
+            // Pool cheio: tenta de novo no próximo frame em vez de perder a salva.
+            ent.cooldown = 0.15;
+          }
+        }
+      }
+
       if (ent.z > flightBus.jetZ + 12) {
         entityGroupRefs.current.delete(ent.id);
         entitiesRef.current.splice(idx, 1);
@@ -482,7 +576,9 @@ export const Obstacles: React.FC = () => {
         if (Math.abs(b.x - ent.x) < hitRadius && Math.abs(b.z - ent.z) < hitZ) {
           b.active = false;
           ent.hp -= 1;
-          flightBus.spawnExplosion(b.x, 1.4, ent.z, 8, 3);
+          // Flash de acerto: partículas + clique curto dão o "acertou" antes da morte.
+          flightBus.spawnExplosion(b.x, 1.4, ent.z, ent.hp > 0 ? 6 : 8, 3);
+          if (ent.hp > 0) soundEngine.playHit();
 
           if (ent.hp <= 0) {
             destroyed = true;

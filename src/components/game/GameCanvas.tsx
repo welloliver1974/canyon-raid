@@ -6,6 +6,7 @@ import { useProgress } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { useGameStore } from '@/store/gameStore';
+import { flightBus } from '@/utils/flightBus';
 import { RiverWorld } from './RiverWorld';
 import { Obstacles } from './Obstacles';
 import { JetPlayer } from './JetPlayer';
@@ -39,6 +40,16 @@ function SceneReadySignal() {
       setSceneReady(true);
     }
   });
+
+  // Ponte de diagnóstico: o jogo não tem store global exposta e sem isso não há
+  // como provar no navegador que o loop de tiro inimigo executa. Só leitura.
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__canyon = {
+      bus: flightBus,
+      store: useGameStore,
+    };
+  }, []);
 
   return null;
 }

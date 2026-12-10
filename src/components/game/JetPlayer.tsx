@@ -14,6 +14,7 @@ import { getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { bankNearMiss } from '@/game/nearMiss';
 import { effectsOf } from '@/game/economy';
 import { decayFlash } from '@/game/juice';
+import { TRAIL_LENGTH, createTrailHistory, decayTrail, pushTrailPoint, trailWidth } from '@/game/trail';
 
 function createSoftShadowTexture(): THREE.CanvasTexture {
   const size = 128;
@@ -89,6 +90,13 @@ export const JetPlayer: React.FC = () => {
   const dyingTimerRef = useRef(0);
   const nearMissCooldown = useRef(0);
   const upgradeEffectsRef = useRef(effectsOf({ hull: 0, tank: 0, engine: 0, weapons: 0, luck: 0 }, 4));
+
+  // Trail: histórico fixo + um InstancedMesh de TRAIL_LENGTH quads.
+  const trailHistory = useMemo(() => createTrailHistory(TRAIL_LENGTH), []);
+  const trailInstRef = useRef<THREE.InstancedMesh>(null);
+  const trailDummy = useMemo(() => new THREE.Object3D(), []);
+  const trailOffsetRef = useRef(0);
+  const trailColor = useMemo(() => new THREE.Color('#7dd3fc'), []);
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
@@ -363,6 +371,42 @@ export const JetPlayer: React.FC = () => {
       );
     }
 
+    // 4b. Trail: alimenta o histórico com a posição atual e escreve as matrizes.
+    // Vive no mesmo useFrame do jato: nenhum loop extra, nenhuma alocação.
+    {
+      const speed = flightBus.jetSpeed;
+      const intensidade = Math.min(1, speed / 12);
+      pushTrailPoint(trailHistory, flightBus.jetX, flightBus.jetZ + 0.7, intensidade);
+      decayTrail(trailHistory, dt);
+      const inst = trailInstRef.current;
+      if (inst) {
+        if (!flightBus.trailEnabled) {
+          inst.visible = false;
+        } else {
+          inst.visible = true;
+          for (let i = 0; i < TRAIL_LENGTH; i++) {
+            const p = trailHistory[i];
+            const w = trailWidth(i, TRAIL_LENGTH, 0.34) * p.life;
+            if (p.life <= 0.01) {
+              trailDummy.position.set(0, -40, 0);
+              trailDummy.scale.set(0.001, 0.001, 0.001);
+            } else {
+              trailDummy.position.set(p.x, 1.86, p.z);
+              trailDummy.scale.set(w, 1, 0.55 + w);
+            }
+            trailDummy.updateMatrix();
+            inst.setMatrixAt(i, trailDummy.matrix);
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          // Pisca quando o escudo está ativo, para o trail não mentir sobre o estado.
+          trailOffsetRef.current = flightBus.shieldTimer > 0 ? 0.35 : 1;
+          if (inst.material instanceof THREE.MeshBasicMaterial) {
+            inst.material.opacity = 0.55 * trailOffsetRef.current;
+          }
+        }
+      }
+    }
+
     // 5. Disparo Manual (Barra de Espaço/Z/Enter) ou Auto-Fire opcional
     if (fireCooldown.current > 0) fireCooldown.current -= dt;
     const shouldFire = keyFire || flightBus.firing || store.autoFire;
@@ -454,6 +498,22 @@ export const JetPlayer: React.FC = () => {
         <sphereGeometry args={[0.95, 16, 16]} />
         <meshBasicMaterial color="#38bdf8" transparent opacity={0.25} wireframe />
       </mesh>
+
+      {/* Trail do Jato: 18 quads fixos, matrizes escritas no useFrame acima */}
+      <instancedMesh
+        ref={trailInstRef}
+        args={[undefined, undefined, TRAIL_LENGTH]}
+        frustumCulled={false}
+        renderOrder={1}
+      >
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial
+          color={trailColor}
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+        />
+      </instancedMesh>
     </group>
   );
 };

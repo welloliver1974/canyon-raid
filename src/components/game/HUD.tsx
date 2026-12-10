@@ -88,6 +88,8 @@ export const HUD: React.FC = () => {
   const flashRef = useRef<HTMLDivElement>(null);
   const fuelArrowRef = useRef<HTMLDivElement>(null);
   const fuelArrowLabelRef = useRef<HTMLSpanElement>(null);
+  const floaterLayerRef = useRef<HTMLDivElement>(null);
+  const floaterNodesRef = useRef<Map<number, { el: HTMLDivElement; until: number }>>(new Map());
 
   useEffect(() => {
     soundEngine.setMuted(isMuted);
@@ -210,6 +212,41 @@ export const HUD: React.FC = () => {
           fuelArrowRef.current.classList.add('hidden');
           fuelArrowRef.current.classList.remove('flex');
         }
+      }
+
+      // Números flutuantes de pontos: cada um vive 0.8 s subindo e sumindo.
+      // Criados e removidos no DOM direto — React não acompanha isso por frame.
+      if (floaterLayerRef.current) {
+        const layer = floaterLayerRef.current;
+        const agora = performance.now();
+        while (flightBus.floaters.length > 0) {
+          const f = flightBus.floaters.shift()!;
+          const el = document.createElement('div');
+          el.textContent = f.text;
+          el.className =
+            'absolute -translate-x-1/2 whitespace-nowrap font-black drop-shadow-[0_2px_0_rgba(0,0,0,0.85)] ' +
+            (f.kind === 'combo'
+              ? 'text-[22px] text-amber-300'
+              : f.kind === 'bonus'
+                ? 'text-[16px] text-emerald-300'
+                : 'text-[18px] text-white');
+          el.style.left = `${f.sx * 100}%`;
+          el.style.top = `${f.sy * 100}%`;
+          el.style.opacity = '1';
+          layer.appendChild(el);
+          floaterNodesRef.current.set(f.id, { el, until: agora + 800 });
+        }
+        floaterNodesRef.current.forEach((node, id) => {
+          const restante = node.until - agora;
+          if (restante <= 0) {
+            node.el.remove();
+            floaterNodesRef.current.delete(id);
+            return;
+          }
+          const p = 1 - restante / 800;
+          node.el.style.transform = `translate(-50%, ${-p * 26}px)`;
+          node.el.style.opacity = String(Math.max(0, 1 - p * p));
+        });
       }
 
       raf = requestAnimationFrame(syncHud60Hz);
@@ -376,6 +413,12 @@ export const HUD: React.FC = () => {
         ref={flashRef}
         style={{ opacity: 0 }}
         className="pointer-events-none fixed inset-0 z-40 bg-white transition-none"
+      />
+
+      {/* Números flutuantes de pontos (projetados pelo 3D, desenhados aqui) */}
+      <div
+        ref={floaterLayerRef}
+        className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
       />
 
       {/* Seta para o FUEL mais próximo fora da tela */}

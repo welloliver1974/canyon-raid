@@ -64,6 +64,23 @@ export const flightBus = {
    */
   enemyShotsFired: 0,
   enemyBulletsHit: 0,
+  /**
+   * Números flutuantes de pontos. A posição de tela já vem projetada pelo
+   * Obstacles (que tem a câmera) e o HUD só desenha. Sai de graça do render 3D.
+   */
+  floaters: [] as Array<{
+    id: number;
+    sx: number;
+    sy: number;
+    text: string;
+    kind: 'kill' | 'combo' | 'bonus';
+  }>,
+  floaterSeq: 0,
+  /**
+   * Kill switch do trail. Se o FPS cair em hardware real, desligar é uma linha
+   * (esta flag) em vez de cirurgia no `useFrame`.
+   */
+  trailEnabled: true,
   distanceTraveled: 0,
   comboCount: 0,
   comboTimer: 0,
@@ -112,6 +129,24 @@ export const flightBus = {
     this.nearMissQueue.push(kind);
   },
 
+  /**
+   * Registra um número flutuante de pontos para o HUD desenhar.
+   *
+   * `sx`/`sy` são fração da tela (0..1) já projetadas — o HUD não tem câmera e
+   * não pode projetar. Fila limitada a 6: em combo alto os abates chegam juntos
+   * e mais que isso vira chuva de texto ilegível.
+   */
+  queueFloater(
+    sx: number,
+    sy: number,
+    text: string,
+    kind: 'kill' | 'combo' | 'bonus' = 'kill',
+  ) {
+    if (this.floaters.length >= 6) this.floaters.shift();
+    this.floaterSeq += 1;
+    this.floaters.push({ id: this.floaterSeq, sx, sy, text, kind });
+  },
+
   reset() {
     this.jetX = 0;
     this.jetY = 1.9;
@@ -132,6 +167,7 @@ export const flightBus = {
     this.dragThrottle = 0;
     this.enemyShotsFired = 0;
     this.enemyBulletsHit = 0;
+    this.floaters.length = 0;
     for (const b of this.bullets) b.active = false;
     for (const p of this.particles) p.active = false;
     this.nearMissQueue.length = 0;

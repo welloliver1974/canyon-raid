@@ -19,6 +19,7 @@ const arquivos = [
   'tests/economy.test.ts', 'src/game/economy.ts',
   'tests/juice.test.ts', 'src/game/juice.ts',
   'tests/combat.test.ts', 'src/game/combat.ts',
+  'tests/trail.test.ts', 'src/game/trail.ts',
 ];
 
 console.log('› compilando testes…');
@@ -37,7 +38,7 @@ if (compile.status !== 0) {
 
 console.log('› rodando…\n');
 let falhou = 0;
-for (const t of ['nearMiss', 'economy', 'juice', 'combat']) {
+for (const t of ['nearMiss', 'economy', 'juice', 'combat', 'trail']) {
   console.log(`\n── ${t} ──`);
   const run = spawnSync(process.execPath, [path.join(outDir, 'tests', `${t}.test.js`)], {
     cwd: root,

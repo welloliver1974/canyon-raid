@@ -214,6 +214,26 @@ export const Obstacles: React.FC = () => {
   const particleInstRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
+  /**
+   * Projeta um ponto do mundo para fração de tela e enfileira o número flutuante.
+   * Precisa da câmera, por isso mora aqui e não no HUD (que vive fora do canvas).
+   * Alvo atrás da câmera é descartado: o texto apareceria espelhado.
+   */
+  const queueFloaterWorld = (
+    x: number,
+    y: number,
+    z: number,
+    text: string,
+    kind: 'kill' | 'combo' | 'bonus',
+  ) => {
+    const cam = cameraRef.current;
+    if (!cam) return;
+    const v = tempVec.set(x, y, z).project(cam);
+    if (v.z >= 1) return;
+    flightBus.queueFloater((v.x + 1) / 2, (1 - v.y) / 2, text, kind);
+  };
+  const cameraRef = useRef<THREE.Camera | null>(null);
+
   useEffect(() => {
     entitiesRef.current = [];
     entityGroupRefs.current.clear();
@@ -225,6 +245,7 @@ export const Obstacles: React.FC = () => {
 
   useFrame(({ camera }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
+    if (cameraRef.current !== camera) cameraRef.current = camera;
     const store = useGameStore.getState();
     const profile = getViewportProfile(flightBus.viewportAspect);
     const spriteScale = profile.spriteScale;
@@ -599,11 +620,20 @@ export const Obstacles: React.FC = () => {
             if (ent.kind === 'fuel') {
               store.addScore(pts);
               store.addScrap(scrapForKill('fuel', modeScrapMult));
+              queueFloaterWorld(ent.x, 1.2, ent.z, `+${pts}`, 'bonus');
             } else {
               const mult = flightBus.registerHitCombo();
-              store.addScore(pts * mult);
+              const gained = pts * mult;
+              store.addScore(gained);
               store.registerKill(isBridgeOrBoss);
               store.addScrap(scrapForKill(ent.kind, modeScrapMult));
+              queueFloaterWorld(
+                ent.x,
+                1.6,
+                ent.z,
+                mult > 1 ? `+${gained} ×${mult}` : `+${gained}`,
+                mult > 1 ? 'combo' : 'kill',
+              );
             }
             flightBus.spawnExplosion(
               ent.x,

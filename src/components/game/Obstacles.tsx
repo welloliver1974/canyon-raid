@@ -12,6 +12,7 @@ import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { scrapForKill } from '@/game/economy';
+import { clampToWater, waterSpawnHalfWidth } from '@/game/spawnBounds';
 import { portalHappyTime } from '@/platform/portal';
 import { edgeArrowPosition, isOnScreen, nearestFuelAhead } from '@/game/juice';
 import {
@@ -376,6 +377,12 @@ export const Obstacles: React.FC = () => {
       const riverW = slice.rightBankX - slice.leftBankX;
       const span = Math.max(2.5, riverW * 0.65);
 
+      // A água PINTADA na textura ocupa ~38% da largura do plano do rio, e não a
+      // largura toda. Gerar item perto da borda do canal lógico (halfWidthBase)
+      // o coloca sobre a pedra: aparece na tela, mas não dá para alcançar nem
+      // acertar. O spawn fica limitado à água visível, com folga para o sprite.
+      const spawnLimitX = waterSpawnHalfWidth(profile.riverPlaneW);
+
       spawnCounterRef.current += 1;
       const idxCount = spawnCounterRef.current;
       const spawnX = midX + (Math.random() - 0.5) * span;
@@ -399,7 +406,7 @@ export const Obstacles: React.FC = () => {
         entitiesRef.current.push({
           id: nextEntityId.current++,
           kind: 'fuel',
-          x: midX + fuelSide * (riverW * 0.31),
+          x: midX + fuelSide * Math.min(spawnLimitX, riverW * 0.31),
           z,
           vx: 0,
           hp: 1,
@@ -413,7 +420,7 @@ export const Obstacles: React.FC = () => {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'heli',
-            x: Math.max(slice.leftBankX + 1.6, Math.min(slice.rightBankX - 1.6, spawnX + slot.x)),
+            x: midX + clampToWater(spawnX + slot.x - midX, spawnLimitX),
             z: z + slot.z,
             vx: (Math.random() > 0.5 ? 1 : -1) * (2.4 + store.sector * 0.24),
             hp: 1,
@@ -425,7 +432,7 @@ export const Obstacles: React.FC = () => {
         entitiesRef.current.push({
           id: nextEntityId.current++,
           kind: 'fuel',
-          x: spawnX,
+          x: midX + clampToWater(spawnX - midX, spawnLimitX),
           z,
           vx: 0,
           hp: 1,
@@ -439,7 +446,7 @@ export const Obstacles: React.FC = () => {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'ship',
-            x: spawnX,
+            x: midX + clampToWater(spawnX - midX, spawnLimitX),
             z,
             vx: (Math.random() > 0.5 ? 1 : -1) * (1.8 + store.sector * 0.22),
             hp: 1,
@@ -449,7 +456,7 @@ export const Obstacles: React.FC = () => {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'heli',
-            x: spawnX,
+            x: midX + clampToWater(spawnX - midX, spawnLimitX),
             z,
             vx: (Math.random() > 0.5 ? 1 : -1) * (2.6 + store.sector * 0.26),
             hp: 1,
@@ -460,7 +467,7 @@ export const Obstacles: React.FC = () => {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'mine',
-            x: spawnX,
+            x: midX + clampToWater(spawnX - midX, spawnLimitX),
             z,
             vx: 0,
             hp: 1,
@@ -470,7 +477,7 @@ export const Obstacles: React.FC = () => {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'jet',
-            x: spawnX > 0 ? slice.rightBankX : slice.leftBankX,
+            x: midX + (spawnX > 0 ? spawnLimitX : -spawnLimitX),
             z,
             vx: spawnX > 0 ? -5.6 : 5.6,
             hp: 1,
@@ -481,7 +488,7 @@ export const Obstacles: React.FC = () => {
           entitiesRef.current.push({
             id: nextEntityId.current++,
             kind: 'powerup',
-            x: spawnX,
+            x: midX + clampToWater(spawnX - midX, spawnLimitX),
             z,
             vx: 0,
             hp: 1,
@@ -515,11 +522,28 @@ export const Obstacles: React.FC = () => {
 
       if (ent.kind === 'ship' || ent.kind === 'heli') {
         ent.x += ent.vx * dt;
-        if (ent.x - 1.1 < slice.leftBankX || ent.x + 1.1 > slice.rightBankX) {
+        // Quica na ÁGUA VISÍVEL, não no canal lógico: com a margem larga o
+        // inimigo passeava por cima da pedra, fora do alcance do jogador.
+        const c = (slice.leftBankX + slice.rightBankX) / 2;
+        const lim = waterSpawnHalfWidth(profile.riverPlaneW);
+        if (ent.x - 1.1 < c - lim || ent.x + 1.1 > c + lim) {
           ent.vx *= -1;
+          ent.x = Math.max(c - lim + 1.1, Math.min(c + lim - 1.1, ent.x));
         }
       } else if (ent.kind === 'jet') {
         ent.x += ent.vx * dt;
+        // O caça cruza o rio e é REMOVIDO ao sair da água visível. Antes ele
+        // continuava voando sobre a pedra: ficava na tela, fora de alcance, e o
+        // jogador tentava atirar num alvo impossível.
+        const cj = (slice.leftBankX + slice.rightBankX) / 2;
+        const limj = waterSpawnHalfWidth(profile.riverPlaneW);
+        const foraDaAgua = ent.vx > 0 ? ent.x > cj + limj + 1.2 : ent.x < cj - limj - 1.2;
+        if (foraDaAgua) {
+          entityGroupRefs.current.delete(ent.id);
+          entitiesRef.current.splice(idx, 1);
+          listChanged = true;
+          continue;
+        }
       }
 
       const grp = entityGroupRefs.current.get(ent.id);

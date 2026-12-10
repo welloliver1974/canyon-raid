@@ -12,6 +12,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 3011
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "out"
+# Host padrão é localhost de propósito. Para testar no celular pela tailnet,
+# passe 0.0.0.0 como terceiro argumento: `serve.py out 8099 0.0.0.0`.
+HOST = sys.argv[3] if len(sys.argv) > 3 else "127.0.0.1"
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -24,7 +27,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), partial(Handler, directory=ROOT))
+    srv = ThreadingHTTPServer((HOST, PORT), partial(Handler, directory=ROOT))
     srv.daemon_threads = True
-    print(f"servindo {os.path.abspath(ROOT)} em http://127.0.0.1:{PORT}", flush=True)
+    print(f"servindo {os.path.abspath(ROOT)} em http://{HOST}:{PORT}", flush=True)
     srv.serve_forever()

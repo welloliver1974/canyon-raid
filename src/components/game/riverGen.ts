@@ -1,5 +1,7 @@
 import { flightBus } from '@/utils/flightBus';
 
+import { channelHalfWidth } from '@/game/riverChannel';
+
 export interface RiverSlice {
   z: number;
   leftBankX: number;
@@ -39,7 +41,7 @@ const DESKTOP_PROFILE: ViewportProfile = {
   camZOffset: 13.5,
   camLookAhead: 11.4,
   camFov: 46,
-  dragSpanX: 13.5,
+  dragSpanX: 0, // derivado do canal, ver getViewportProfile
   jetLateralSpeed: 15.8,
   spriteScale: 1.0,
 };
@@ -56,10 +58,22 @@ const TABLET_PORTRAIT_PROFILE: ViewportProfile = {
   camZOffset: 15.0,
   camLookAhead: 12.0,
   camFov: 52,
-  dragSpanX: 9.8,
+  dragSpanX: 0, // derivado do canal, ver getViewportProfile
   jetLateralSpeed: 13.2,
   spriteScale: 1.08,
 };
+
+/**
+ * Alcance lateral do caça, derivado da meia-largura do canal.
+ *
+ * Antes era um número solto (`dragSpanX: 7.6` no celular) enquanto o canal
+ * navegável podia ter 6.8 de meia-largura — o jogador encostava na margem
+ * antes de chegar na água, e item perto da borda ficava fora de alcance.
+ * Derivar garante que o caça cobre a largura inteira do rio.
+ */
+export function dragSpanFor(profile: ViewportProfile): number {
+  return channelHalfWidth(profile.riverPlaneW) * 0.95;
+}
 
 const PHONE_PORTRAIT_PROFILE: ViewportProfile = {
   riverPlaneW: 29,
@@ -73,7 +87,7 @@ const PHONE_PORTRAIT_PROFILE: ViewportProfile = {
   camZOffset: 17.5,
   camLookAhead: 13.0,
   camFov: 58,
-  dragSpanX: 7.6,
+  dragSpanX: 0, // derivado do canal, ver getViewportProfile
   jetLateralSpeed: 11.4,
   spriteScale: 1.22,
 };
@@ -83,9 +97,15 @@ const PHONE_PORTRAIT_PROFILE: ViewportProfile = {
  * garantindo que ambas as margens do cânion apareçam inteiras sem cortes laterais.
  */
 export function getViewportProfile(aspect = flightBus.viewportAspect): ViewportProfile {
-  if (aspect >= 1.25) return DESKTOP_PROFILE;
-  if (aspect >= 0.68) return TABLET_PORTRAIT_PROFILE;
-  return PHONE_PORTRAIT_PROFILE;
+  const base =
+    aspect >= 1.25
+      ? DESKTOP_PROFILE
+      : aspect >= 0.68
+        ? TABLET_PORTRAIT_PROFILE
+        : PHONE_PORTRAIT_PROFILE;
+  // O alcance lateral é derivado do canal visível a cada chamada: assim ele
+  // acompanha qualquer mudança de largura do rio sem virar número solto.
+  return { ...base, dragSpanX: dragSpanFor(base) };
 }
 
 /**
@@ -102,18 +122,20 @@ export function sampleRiverAtZ(
   const localDist = dist % SECTOR_LENGTH;
   const isBridgeZone = localDist > SECTOR_LENGTH - 18 || localDist < 6;
 
-  const scaleFactor = profile.halfWidthBase / DESKTOP_PROFILE.halfWidthBase;
-  const difficultyShrink = Math.min(1.4, (sector - 1) * 0.14) * scaleFactor;
-  const wave = Math.sin(dist * 0.018 + sector * 1.4) * 0.75 * scaleFactor;
-  const centerShift = Math.sin(dist * 0.012) * 0.65 * scaleFactor;
-
-  const minHalf = profile.halfWidthBase * 0.8;
-  const halfWidth = Math.max(minHalf, profile.halfWidthBase - difficultyShrink + wave);
+  // O canal agora é DERIVADO da água visível na textura (ver riverChannel.ts).
+  // Antes daqui saía um serpenteio com senoide própria, que nunca coincidia com
+  // a água desenhada: item gerado no canal caía na pedra.
+  //
+  // O aperto por dificuldade é aplicado na MESMA largura que o jogador vê, então
+  // o rio continua estreitando a cada setor — só que agora o que aperta é o que
+  // está na tela.
+  const aperto = Math.min(0.22, (Math.max(1, sector) - 1) * 0.022);
+  const halfWidth = channelHalfWidth(profile.riverPlaneW) * (1 - aperto);
 
   return {
     z,
-    leftBankX: centerShift - halfWidth,
-    rightBankX: centerShift + halfWidth,
+    leftBankX: -halfWidth,
+    rightBankX: halfWidth,
     isBridgeZone,
   };
 }

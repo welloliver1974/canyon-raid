@@ -12,7 +12,7 @@ import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { scrapForKill } from '@/game/economy';
-import { clampToWater, waterSpawnHalfWidth } from '@/game/spawnBounds';
+import { channelHalfWidth, clampToWater } from '@/game/riverChannel';
 import { portalHappyTime } from '@/platform/portal';
 import { edgeArrowPosition, isOnScreen, nearestFuelAhead } from '@/game/juice';
 import {
@@ -373,15 +373,19 @@ export const Obstacles: React.FC = () => {
       }
 
       const slice = sampleRiverAtZ(z, store.sector);
-      const midX = (slice.leftBankX + slice.rightBankX) / 2;
       const riverW = slice.rightBankX - slice.leftBankX;
-      const span = Math.max(2.5, riverW * 0.65);
 
-      // A água PINTADA na textura ocupa ~38% da largura do plano do rio, e não a
-      // largura toda. Gerar item perto da borda do canal lógico (halfWidthBase)
-      // o coloca sobre a pedra: aparece na tela, mas não dá para alcançar nem
-      // acertar. O spawn fica limitado à água visível, com folga para o sprite.
-      const spawnLimitX = waterSpawnHalfWidth(profile.riverPlaneW);
+      // Onde a água ESTÁ DESENHADA nesta linha da textura. O canal lógico
+      // (`sampleRiverAtZ`) não coincide com ela: a água pintada oscila de 15% a
+      // 43% da largura de centro ao longo do comprimento. Usar `midX` do canal
+      // jogava item na pedra em vários trechos.
+      // Centro e largura da água usando a INTERSEÇÃO numa janela do percurso:
+      // imune a erro de orientação do mapeamento UV da textura.
+      // O canal lógico AGORA é a água desenhada (ver riverChannel.ts): mesma
+      // fonte de verdade, então não existe mais item "na pedra".
+      const midX = (slice.leftBankX + slice.rightBankX) / 2;
+      const spawnLimitX = Math.max(1.2, (slice.rightBankX - slice.leftBankX) / 2);
+      const span = Math.max(2.5, spawnLimitX * 1.5);
 
       spawnCounterRef.current += 1;
       const idxCount = spawnCounterRef.current;
@@ -522,22 +526,22 @@ export const Obstacles: React.FC = () => {
 
       if (ent.kind === 'ship' || ent.kind === 'heli') {
         ent.x += ent.vx * dt;
-        // Quica na ÁGUA VISÍVEL, não no canal lógico: com a margem larga o
-        // inimigo passeava por cima da pedra, fora do alcance do jogador.
-        const c = (slice.leftBankX + slice.rightBankX) / 2;
-        const lim = waterSpawnHalfWidth(profile.riverPlaneW);
-        if (ent.x - 1.1 < c - lim || ent.x + 1.1 > c + lim) {
+        // Quica na ÁGUA PINTADA daquela linha, não no canal lógico: com a
+        // margem larga o inimigo passeava por cima da pedra.
+        const lim = Math.max(1.2, (slice.rightBankX - slice.leftBankX) / 2);
+        const cx = (slice.leftBankX + slice.rightBankX) / 2;
+        if (ent.x - 1.1 < cx - lim || ent.x + 1.1 > cx + lim) {
           ent.vx *= -1;
-          ent.x = Math.max(c - lim + 1.1, Math.min(c + lim - 1.1, ent.x));
+          ent.x = Math.max(cx - lim + 1.1, Math.min(cx + lim - 1.1, ent.x));
         }
       } else if (ent.kind === 'jet') {
         ent.x += ent.vx * dt;
         // O caça cruza o rio e é REMOVIDO ao sair da água visível. Antes ele
         // continuava voando sobre a pedra: ficava na tela, fora de alcance, e o
         // jogador tentava atirar num alvo impossível.
-        const cj = (slice.leftBankX + slice.rightBankX) / 2;
-        const limj = waterSpawnHalfWidth(profile.riverPlaneW);
-        const foraDaAgua = ent.vx > 0 ? ent.x > cj + limj + 1.2 : ent.x < cj - limj - 1.2;
+        const cxj = (slice.leftBankX + slice.rightBankX) / 2;
+        const limj = Math.max(1.2, (slice.rightBankX - slice.leftBankX) / 2);
+        const foraDaAgua = ent.vx > 0 ? ent.x > cxj + limj + 1.2 : ent.x < cxj - limj - 1.2;
         if (foraDaAgua) {
           entityGroupRefs.current.delete(ent.id);
           entitiesRef.current.splice(idx, 1);

@@ -8,6 +8,7 @@ import { useGameStore, BIOMES } from '@/store/gameStore';
 import { flightBus } from '@/utils/flightBus';
 import { createChromaSpriteMaterial } from '@/utils/chromaKeyMaterial';
 import { getViewportProfile } from './riverGen';
+import { RIVER_OFFSET_X, RIVER_ZOOM_X } from '@/game/riverChannel';
 
 const RIVER_REPEAT_Y = 5;
 const CLIFF_EXT_W = 28;
@@ -20,7 +21,7 @@ export const RiverWorld: React.FC = () => {
   const bCfg = BIOMES[biome];
 
   const [riverTileTex, canopyExtTex, propsSheetTex] = useTexture([
-    '/assets/canyon-river-tile.jpg',
+    '/assets/canyon-river-straight.jpg',
     '/assets/canyon-canopy-ext.jpg',
     '/assets/props-canyon-sheet.png',
   ]);
@@ -43,8 +44,11 @@ export const RiverWorld: React.FC = () => {
   const riverMat = useMemo(
     () =>
       createChromaSpriteMaterial(riverTileTex, {
-        repeat: [1, RIVER_REPEAT_Y],
-        offset: [0, 0],
+        // Zoom por RECORTE (não escala): a água pintada ocupa ~45% da textura,
+        // então sem zoom metade da tela é pedra. Esticar a arte foi testado e
+        // cria emendas visíveis; recortar não.
+        repeat: [RIVER_ZOOM_X, RIVER_REPEAT_Y],
+        offset: [RIVER_OFFSET_X, 0],
         fade: [0.12, 0.12, 0, 0],
         useNativeAlpha: true,
       }),

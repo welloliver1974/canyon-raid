@@ -11,6 +11,7 @@ import { soundEngine } from '@/utils/soundEngine';
 import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { getViewportProfile, sampleRiverAtZ } from './riverGen';
+import { bankNearMiss } from '@/game/nearMiss';
 
 function createSoftShadowTexture(): THREE.CanvasTexture {
   const size = 128;
@@ -84,6 +85,7 @@ export const JetPlayer: React.FC = () => {
   const refuelSoundTimer = useRef(0);
   const lowFuelBeepTimer = useRef(0);
   const dyingTimerRef = useRef(0);
+  const nearMissCooldown = useRef(0);
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
@@ -312,10 +314,22 @@ export const JetPlayer: React.FC = () => {
     // 4. Colisão justa com as margens visíveis do cânion
     if (flightBus.shieldTimer > 0) flightBus.shieldTimer -= dt;
     if (flightBus.spreadTimer > 0) flightBus.spreadTimer -= dt;
+    if (nearMissCooldown.current > 0) nearMissCooldown.current -= dt;
 
     const slice = sampleRiverAtZ(flightBus.jetZ, store.sector);
     const hitLeftBank = flightBus.jetX - 0.35 < slice.leftBankX;
     const hitRightBank = flightBus.jetX + 0.35 > slice.rightBankX;
+
+    // "Quase!" — raspou a margem sem bater. Recompensa visual/sonora sem custo de vida.
+    // Janela de 0.55 unidade a partir do limite de colisao (0.35), com cooldown de 1.2 s
+    // para nao disparar todo frame enquanto o jogador voa colado na parede.
+    if (!hitLeftBank && !hitRightBank && flightBus.shieldTimer <= 0 && nearMissCooldown.current <= 0) {
+      if (bankNearMiss(flightBus.jetX, slice.leftBankX, slice.rightBankX)) {
+        nearMissCooldown.current = 1.2;
+        flightBus.queueNearMiss('bank');
+        soundEngine.playNearMiss();
+      }
+    }
 
     if ((hitLeftBank || hitRightBank) && flightBus.shieldTimer <= 0) {
       flightBus.spawnExplosion(flightBus.jetX, flightBus.jetY, flightBus.jetZ, 28, 0);

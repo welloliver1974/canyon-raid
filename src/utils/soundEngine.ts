@@ -294,6 +294,27 @@ class SoundEngine {
     });
   }
 
+  /**
+   * "Quase!" — um whoosh curto de 90 ms, agudo descendo. Nao e' recompensa: e'
+   * aviso de que o jogador raspou. Volume baixo (0.06) para nao competir com o tiro.
+   */
+  public playNearMiss(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1320, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.09);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
   public playExtraLife(): void {
     const ctx = this.getCtx();
     if (!ctx) return;

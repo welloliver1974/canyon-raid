@@ -8,12 +8,13 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run typecheck && npm run build",
+    "verify": "npm run typecheck && npm test && npm run build",
     "verify:fast": "npm run typecheck",
     "android:sync": "npm run build && cap sync android",
     "android:debug": "npm run android:sync && cd android && gradlew.bat assembleDebug",
     "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease bundleRelease",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "test": "node scripts/run-tests.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.3",

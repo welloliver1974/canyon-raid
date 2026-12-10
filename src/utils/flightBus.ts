@@ -35,6 +35,8 @@ export const flightBus = {
   fuel: 100, // 0 a 100
   isRefueling: false,
   shieldTimer: 0,
+  /** Fila de "quase!" consumida pelo HUD. Nao e' estado de jogo, so de apresentacao. */
+  nearMissQueue: [] as Array<'bank' | 'enemy'>,
   spreadTimer: 0,
   shake: 0,
   distanceTraveled: 0,
@@ -76,6 +78,15 @@ export const flightBus = {
     colorType: 0,
   })),
 
+  /**
+   * Registra um "quase!" para o HUD mostrar. Limita a fila para nao crescer sem
+   * controle se o jogador raspar varias margens seguidas.
+   */
+  queueNearMiss(kind: 'bank' | 'enemy') {
+    if (this.nearMissQueue.length >= 4) this.nearMissQueue.shift();
+    this.nearMissQueue.push(kind);
+  },
+
   reset() {
     this.jetX = 0;
     this.jetY = 1.9;
@@ -96,6 +107,7 @@ export const flightBus = {
     this.dragThrottle = 0;
     for (const b of this.bullets) b.active = false;
     for (const p of this.particles) p.active = false;
+    this.nearMissQueue.length = 0;
   },
 
   /**

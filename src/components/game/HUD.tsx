@@ -77,6 +77,9 @@ export const HUD: React.FC = () => {
   const spreadPillRef = useRef<HTMLDivElement>(null);
   const shieldPillRef = useRef<HTMLDivElement>(null);
   const comboPillRef = useRef<HTMLDivElement>(null);
+  // Toast de "quase!": mostrado/escondido direto no DOM, sem state por frame.
+  const nearMissRef = useRef<HTMLDivElement>(null);
+  const nearMissUntil = useRef(0);
 
   useEffect(() => {
     soundEngine.setMuted(isMuted);
@@ -146,6 +149,21 @@ export const HUD: React.FC = () => {
           comboPillRef.current.style.display = 'none';
         }
       }
+      // Fila de "quase!": o voo enfileira, o HUD consome e mostra por 0.8 s.
+      if (flightBus.nearMissQueue.length > 0) {
+        const kind = flightBus.nearMissQueue.shift()!;
+        nearMissUntil.current = performance.now() + 800;
+        if (nearMissRef.current) {
+          nearMissRef.current.textContent = kind === 'bank' ? '+10 QUASE!' : '+10 QUASE!';
+        }
+      }
+      if (nearMissRef.current) {
+        const restante = nearMissUntil.current - performance.now();
+        nearMissRef.current.style.opacity = restante > 0 ? '1' : '0';
+        nearMissRef.current.style.transform =
+          restante > 0 ? 'translateY(0)' : 'translateY(-6px)';
+      }
+
       raf = requestAnimationFrame(syncHud60Hz);
     };
     raf = requestAnimationFrame(syncHud60Hz);
@@ -263,6 +281,15 @@ export const HUD: React.FC = () => {
               className="items-center rounded-full border border-orange-400/70 bg-orange-950/85 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-orange-300"
             />
           </div>
+        )}
+
+        {/* Toast de "quase!" — puramente visual, alimentado pela fila do flightBus */}
+        {status === 'playing' && (
+          <div
+            ref={nearMissRef}
+            style={{ opacity: 0 }}
+            className="pointer-events-none mx-auto mt-1 w-fit rounded-full border border-yellow-300/80 bg-yellow-500/25 px-3 py-0.5 text-[11px] font-black tracking-wider text-yellow-200 transition-all duration-150"
+          />
         )}
 
         {/* Prioridade única de alerta abaixo do FUEL (sem empilhar banners sobre o rio) */}

@@ -148,3 +148,39 @@ O visual está bom. Três tentativas minhas de achar defeito por screenshot falh
 **O esforço rende mais na Entrega 1 do `CRAZYGAMES_PLAN.md`** — tutorial de 15 s, 4 vidas iniciais, escudo de 3 s e near-miss. Isso move retenção, que é o que decide se o jogo é publicado.
 
 Se em algum momento o Wellington disser *"o inimigo some quando aparece longe"* ou *"não vejo o tiro sair"*, aí existe um item concreto para investigar — com o dado certo desta vez.
+
+
+---
+
+## Entrega 3 — juice: o que ficou medido
+
+### Screen flash — funciona
+
+Flash branco por overlay CSS ao destruir ponte/chefe, decaindo em ~0,25 s. Zero custo de post-processing: o 3D escreve `flightBus.screenFlash = 1`, o HUD desenha e o `JetPlayer` decai.
+
+### Seta para o FUEL — construída, medida, e NÃO se aplica
+
+Implementada com a regra testada (`nearestFuelAhead`, `edgeArrowPosition`, `isOnScreen`), 17 testes cobrindo projeção NDC → tela, grampo de borda, objeto atrás da câmera e escolha do mais próximo.
+
+**Medido no jogo com instrumentação:** o FUEL mais próximo **nunca** fica fora da tela. Projeção típica com 40 unidades de voo:
+
+```
+nb:  { d: 16, x: 4.8, z: -18 }   proj: { x: 0.18, y: 0.21, z: 0.995 }   -> na tela
+nb:  { d: 26, x: 2.1, z: -60 }   proj: { x: 0.06, y: 0.56, z: 0.996 }   -> na tela
+nb:  { d:  2, x: 1.3, z: -103 }  proj: { x: 0.07, y: -0.56, z: 0.993 }  -> na tela
+```
+
+A câmera do Canyon é alta (`y = 23.6`, FOV 46) e olha o rio inteiro. O FUEL nasce **dentro** do enquadramento, sempre. A feature nunca dispara.
+
+**Decisão:** o código fica (está testado e não atrapalha), mas não conta como melhoria entregue. Se o jogo ganhar câmera mais baixa ou FUEL fora do rio, ela passa a valer sozinha.
+
+> [!warning] Lição: feature testada não é feature útil
+> 17 testes verdes provam que a matemática está certa. Só a medição no jogo prova que o caso de uso existe. Aqui ele não existe. Testar unidade sem medir o cenário produz código correto e inútil.
+
+### Números de dano — não implementados
+
+Descartados nesta rodada. O motivo não é técnico: o jogo já tem feedback de impacto (`spawnExplosion` com partículas, `shake`, som e haptic). Números flutuantes em cima disso é ruído, não clareza. Se em algum teste o jogador disser "não sei se acertei", aí vale.
+
+### Trail, hit-pause, música adaptativa — fora
+
+Continuam fora até haver medição de frame time antes/depois. Os três mexem no `useFrame` de todos os componentes ou em `timeScale` global.

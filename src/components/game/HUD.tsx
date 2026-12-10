@@ -30,6 +30,7 @@ import {
 } from '@/i18n/strings';
 import { flightBus } from '@/utils/flightBus';
 import { HangarPanel } from './HangarPanel';
+import { flashOpacity } from '@/game/juice';
 import { soundEngine } from '@/utils/soundEngine';
 
 export const HUD: React.FC = () => {
@@ -84,6 +85,9 @@ export const HUD: React.FC = () => {
   const dailyBonusMessage = useGameStore((s) => s.dailyBonusMessage);
   const clearDailyBonusMessage = useGameStore((s) => s.clearDailyBonusMessage);
   const nearMissUntil = useRef(0);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const fuelArrowRef = useRef<HTMLDivElement>(null);
+  const fuelArrowLabelRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     soundEngine.setMuted(isMuted);
@@ -182,6 +186,30 @@ export const HUD: React.FC = () => {
         nearMissRef.current.style.opacity = restante > 0 ? '1' : '0';
         nearMissRef.current.style.transform =
           restante > 0 ? 'translateY(0)' : 'translateY(-6px)';
+      }
+
+      // Flash de tela ao destruir ponte/chefe: decai em ~0.25 s.
+      if (flashRef.current) {
+        if (flightBus.screenFlash > 0) {
+          flashRef.current.style.opacity = String(flashOpacity(flightBus.screenFlash));
+        } else if (flashRef.current.style.opacity !== '0') {
+          flashRef.current.style.opacity = '0';
+        }
+      }
+
+      // Seta para o FUEL mais proximo quando ele esta fora da tela.
+      if (fuelArrowRef.current) {
+        const f = flightBus.fuelOffscreen;
+        if (f) {
+          fuelArrowRef.current.classList.remove('hidden');
+          fuelArrowRef.current.classList.add('flex');
+          fuelArrowRef.current.style.left = `${f.x * 100}%`;
+          fuelArrowRef.current.style.top = `${f.y * 100}%`;
+          if (fuelArrowLabelRef.current) fuelArrowLabelRef.current.textContent = `${f.dist}m`;
+        } else {
+          fuelArrowRef.current.classList.add('hidden');
+          fuelArrowRef.current.classList.remove('flex');
+        }
       }
 
       raf = requestAnimationFrame(syncHud60Hz);
@@ -341,6 +369,22 @@ export const HUD: React.FC = () => {
             {t.achievementPrefix} {getAchievementTitle(recentAchievement.id, language)}
           </div>
         )}
+      </div>
+
+      {/* Flash de tela: só um overlay CSS, sem passe de post-processing */}
+      <div
+        ref={flashRef}
+        style={{ opacity: 0 }}
+        className="pointer-events-none fixed inset-0 z-40 bg-white transition-none"
+      />
+
+      {/* Seta para o FUEL mais próximo fora da tela */}
+      <div
+        ref={fuelArrowRef}
+        className="pointer-events-none fixed z-30 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-950/85 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-300 shadow-lg"
+      >
+        <span aria-hidden>⛽</span>
+        <span ref={fuelArrowLabelRef} />
       </div>
 
       {/* Área central livre abaixo da barra de FUEL (zero sobreposições) */}

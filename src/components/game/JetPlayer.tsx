@@ -13,6 +13,7 @@ import { getDamageReasonLabel } from '@/i18n/strings';
 import { getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { bankNearMiss } from '@/game/nearMiss';
 import { effectsOf } from '@/game/economy';
+import { decayFlash } from '@/game/juice';
 
 function createSoftShadowTexture(): THREE.CanvasTexture {
   const size = 128;
@@ -325,6 +326,10 @@ export const JetPlayer: React.FC = () => {
     if (flightBus.shieldTimer > 0) flightBus.shieldTimer -= dt;
     if (flightBus.spreadTimer > 0) flightBus.spreadTimer -= dt;
     if (nearMissCooldown.current > 0) nearMissCooldown.current -= dt;
+    // O flash decai aqui: e' o useFrame que roda sempre, com dt real.
+    if (flightBus.screenFlash > 0) {
+      flightBus.screenFlash = decayFlash(flightBus.screenFlash, dt);
+    }
 
     const slice = sampleRiverAtZ(flightBus.jetZ, store.sector);
     const hitLeftBank = flightBus.jetX - 0.35 < slice.leftBankX;

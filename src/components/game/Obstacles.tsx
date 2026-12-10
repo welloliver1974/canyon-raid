@@ -12,6 +12,7 @@ import { triggerHaptic } from '@/utils/haptics';
 import { getDamageReasonLabel } from '@/i18n/strings';
 import { SECTOR_LENGTH, getViewportProfile, sampleRiverAtZ } from './riverGen';
 import { scrapForKill } from '@/game/economy';
+import { edgeArrowPosition, isOnScreen, nearestFuelAhead } from '@/game/juice';
 
 type EntityKind =
   | 'ship'
@@ -188,6 +189,8 @@ export const Obstacles: React.FC = () => {
   }, [mats, fuelBadgeTex, shadowTex]);
 
   const entitiesRef = useRef<ActiveEntity[]>([]);
+  // Reutilizado para projetar o FUEL na tela; alocar por frame viraria lixo de GC.
+  const tempVec = useMemo(() => new THREE.Vector3(), []);
   const entityGroupRefs = useRef<Map<number, THREE.Group>>(new Map());
   const nextSpawnZRef = useRef(-18);
   const nextBridgeSectorRef = useRef(1);
@@ -208,7 +211,7 @@ export const Obstacles: React.FC = () => {
     forceTick((n) => n + 1);
   }, [resetCounter]);
 
-  useFrame((_, rawDelta) => {
+  useFrame(({ camera }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const store = useGameStore.getState();
     const profile = getViewportProfile(flightBus.viewportAspect);
@@ -526,6 +529,8 @@ export const Obstacles: React.FC = () => {
               store.unlockAchievement('a4');
             }
             if (ent.kind === 'bridge' || ent.kind === 'boss') {
+              // Flash branco: o HUD desenha por CSS, sem custo de post-processing.
+              flightBus.screenFlash = 1;
               flightBus.shieldTimer = 2.6;
               soundEngine.playSectorClear();
               store.advanceSector();
@@ -606,6 +611,25 @@ export const Obstacles: React.FC = () => {
           triggerHaptic([100, 50, 140]);
           store.loseLife(reason);
           return;
+        }
+      }
+    }
+
+    // FUEL mais proximo que esta fora da tela: alimenta a seta de borda no HUD.
+    // Precisa da camera, por isso roda aqui e nao no HUD (que vive fora do canvas).
+    {
+      const fuels = entitiesRef.current.filter((e) => e.kind === 'fuel');
+      const near = nearestFuelAhead(fuels, flightBus.jetX, flightBus.jetZ);
+
+      if (!near) {
+        flightBus.fuelOffscreen = null;
+      } else {
+        const v = tempVec.set(near.fuel.x, 1.4, near.fuel.z).project(camera);
+        if (isOnScreen(v.x, v.y, v.z)) {
+          flightBus.fuelOffscreen = null;
+        } else {
+          const pos = edgeArrowPosition(v.x, v.y);
+          flightBus.fuelOffscreen = { x: pos.x, y: pos.y, dist: Math.round(near.distance) };
         }
       }
     }

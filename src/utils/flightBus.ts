@@ -42,6 +42,19 @@ export const flightBus = {
    * store) porque o useFrame lê a cada frame e nao pode pagar re-render.
    */
   fuelCapacity: 100,
+
+  /**
+   * Flash branco na tela ao destruir ponte/chefe. O 3D escreve, o HUD le e
+   * desenha por CSS — assim o efeito nao custa um passe de post-processing.
+   */
+  screenFlash: 0,
+
+  /**
+   * Posicao na tela (0..1, origem no canto superior esquerdo) do FUEL mais
+   * proximo, ou null quando ele esta visivel ou nao existe. Calculado no
+   * Obstacles (que tem a camera) e consumido pelo HUD.
+   */
+  fuelOffscreen: null as { x: number; y: number; dist: number } | null,
   spreadTimer: 0,
   shake: 0,
   distanceTraveled: 0,

@@ -17,6 +17,7 @@ if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true });
 const arquivos = [
   'tests/nearMiss.test.ts', 'src/game/nearMiss.ts',
   'tests/economy.test.ts', 'src/game/economy.ts',
+  'tests/juice.test.ts', 'src/game/juice.ts',
 ];
 
 console.log('› compilando testes…');
@@ -35,7 +36,7 @@ if (compile.status !== 0) {
 
 console.log('› rodando…\n');
 let falhou = 0;
-for (const t of ['nearMiss', 'economy']) {
+for (const t of ['nearMiss', 'economy', 'juice']) {
   console.log(`\n── ${t} ──`);
   const run = spawnSync(process.execPath, [path.join(outDir, 'tests', `${t}.test.js`)], {
     cwd: root,

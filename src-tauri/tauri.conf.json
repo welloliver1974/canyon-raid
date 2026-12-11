@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Canyon Strike 2.5D",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "identifier": "com.canyonstrike.hd",
   "build": {
     "frontendDist": "../out",

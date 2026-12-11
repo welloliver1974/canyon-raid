@@ -1,5 +1,32 @@
 # Changelog — Canyon Strike 2.5D (`com.canyonstrike.hd`)
 
+## [1.2.1] — 2026-12-10
+
+Correções nascidas de teste real no celular (Wellington, 10/12): "itens fora do
+rio que não dá pra pegar", "leito do rio estreito", "parece item pra atirar".
+
+- **Rio e canal agora vêm da mesma fonte.** A textura serpenteava e o canal
+  lógico (`sampleRiverAtZ`) serpenteava com outra fórmula; as duas geometrias
+  divergiam até 44-46% em trechos ruins, e 19% do canal navegável caía sobre a
+  pedra. Textura trocada por faixa reta medida (`canyon-river-straight.jpg`:
+  água em 52% da largura, centro em 50,5%, variação de 1,4%) e canal derivado
+  dela. `src/game/riverChannel.ts` é a fonte única.
+- **Leito mais largo:** recorte horizontal `RIVER_ZOOM_X = 0.65` (recorte, não
+  escala — esticar criou emendas visíveis e foi descartado). Água na tela
+  passou de 31-56% para ~78% da largura.
+- **Alcance lateral derivado do canal:** `dragSpanX` era número solto (7,6 no
+  celular) menor que a meia-largura do canal. O caça não chegava à própria
+  margem do rio. Agora deriva do que o jogador vê.
+- **Props decorativos fora da água:** `propMinX` era `plano * 0.39`, calibrado
+  para a água antiga; com o rio largo caía dentro do rio e a vegetação boiava.
+- **Cenário deixa de parecer coletável:** props escurecidos (`#38503c`,
+  opacidade 0,82), ancorados (empurrados para fora, 25% maiores, cortados pela
+  borda) e com sombra oval no chão. Regra de linguagem visual: coletável é
+  claro e saturado; cenário é escuro e dessaturado.
+- 14 testes novos em `tests/riverChannel.test.ts`, incluindo dois que
+  reproduzem os bugs originais e falham se as constantes soltas voltarem.
+
+
 ## [1.2.0] — 2026-12-09
 
 - **Combate inimigo de verdade (o buraco maior do jogo):** até aqui **nenhum**

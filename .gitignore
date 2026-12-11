@@ -13,3 +13,7 @@ next-env.d.ts
 
 # Assets de submissao: PNGs grandes, regenerados por scripts/portal_assets.py
 portal-assets/*.png
+
+# Pacotes de build antigos: nunca versionar. Os instaladores de verdade ficam em
+# dist-builds/ (ja ignorado) e saem do CI.
+*.zip

@@ -15,6 +15,48 @@ const CLIFF_EXT_W = 28;
 const PROP_SLOTS = 28;
 const PROP_STEP = 10;
 
+/**
+ * Tom dos props de cenário.
+ *
+ * O problema que isto resolve: as árvores/moitas das margens eram sprites
+ * claros, com contorno preto, flutuando sem sombra. O jogador lia "item
+ * coletável" e tentava atirar. Escurecer e dessaturar tira a leitura de objeto
+ * brilhante/importante e devolve a função deles: pano de fundo.
+ *
+ * Contraste: coletáveis (FUEL, power-up) são claros e saturados; cenário é
+ * escuro e dessaturado. Essa separação é a linguagem visual do jogo.
+ */
+const PROP_TINT = '#38503c';
+const PROP_OPACITY = 0.82;
+
+/** Sombra oval sob o prop, para ele "pousar" na pedra em vez de flutuar. */
+function createPropShadowTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      4,
+      size / 2,
+      size / 2,
+      size * 0.5,
+    );
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    grad.addColorStop(0.6, 'rgba(0, 0, 0, 0.22)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export const RiverWorld: React.FC = () => {
   const { camera, size } = useThree();
   const biome = useGameStore((s) => s.biome);
@@ -59,22 +101,48 @@ export const RiverWorld: React.FC = () => {
     riverMat.uniforms.uTint.value.set(bCfg.waterTint);
   }, [riverMat, bCfg.waterTint]);
 
+  const propShadowTexture = useMemo(() => createPropShadowTexture(), []);
+
+  useEffect(() => {
+    return () => propShadowTexture.dispose();
+  }, [propShadowTexture]);
+
+  const propShadowMaterial = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: propShadowTexture,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      }),
+    [propShadowTexture],
+  );
+
+  useEffect(() => {
+    return () => propShadowMaterial.dispose();
+  }, [propShadowMaterial]);
+
   const propMaterials = useMemo(() => {
+    // Tint escuro + opacidade reduzida: cenário não compete com coletável.
     const trees = createChromaSpriteMaterial(propsSheetTex, {
       repeat: [0.5, 0.5],
       offset: [0.0, 0.5],
+      tint: PROP_TINT,
       useNativeAlpha: true,
     });
     const bunker = createChromaSpriteMaterial(propsSheetTex, {
       repeat: [0.5, 0.5],
       offset: [0.0, 0.0],
+      tint: PROP_TINT,
       useNativeAlpha: true,
     });
     const helipad = createChromaSpriteMaterial(propsSheetTex, {
       repeat: [0.5, 0.5],
       offset: [0.5, 0.0],
+      tint: PROP_TINT,
       useNativeAlpha: true,
     });
+    for (const m of [trees, bunker, helipad]) m.uniforms.uOpacity.value = PROP_OPACITY;
     return { trees, bunker, helipad };
   }, [propsSheetTex]);
 
@@ -89,6 +157,7 @@ export const RiverWorld: React.FC = () => {
   const leftExtRef = useRef<THREE.Mesh>(null);
   const rightExtRef = useRef<THREE.Mesh>(null);
   const propMeshRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const propShadowRefs = useRef<(THREE.Mesh | null)[]>([]);
   const lastFovRef = useRef<number>(46);
 
   const propSlotIndices = useMemo(
@@ -148,26 +217,46 @@ export const RiverWorld: React.FC = () => {
       const z = sliceIdx * PROP_STEP;
       const hash = (Math.abs(sliceIdx) * 2654435761) >>> 0;
 
+      const sombra = propShadowRefs.current[i];
       if (Math.abs(sliceIdx) % 2 === 0) {
         mesh.visible = true;
         const isLeft = (hash & 1) === 0;
+        // Ancoramento: empurra para fora e aumenta a escala, para o sprite ser
+        // cortado pela borda da tela. Objeto cortado pela borda não parece item
+        // coletável — é o mesmo truque que o cenário 2D usa em mato de beirada.
         const offsetOut = ((hash >> 2) % 4) * 1.15 * escalaProp;
-        const xPos = isLeft ? -(larguraMinProp + offsetOut) : larguraMinProp + offsetOut;
+        const ancoragem = 0.9 * escalaProp;
+        const xPos = isLeft
+          ? -(larguraMinProp + offsetOut + ancoragem)
+          : larguraMinProp + offsetOut + ancoragem;
         const roll = (hash >> 5) % 10;
+        let tamanho = 3.4;
         if (roll < 7) {
           mesh.material = propMaterials.trees;
-          mesh.scale.set(3.4, 3.4, 1);
+          tamanho = 3.4;
         } else if (roll === 7) {
           mesh.material = propMaterials.bunker;
-          mesh.scale.set(2.5, 2.5, 1);
+          tamanho = 2.5;
         } else {
           mesh.material = propMaterials.helipad;
-          mesh.scale.set(2.6, 2.6, 1);
+          tamanho = 2.6;
         }
+        const escala = tamanho * 1.25;
+        mesh.scale.set(escala, escala, 1);
         mesh.position.set(xPos, 0.65, z);
         mesh.rotation.set(-Math.PI / 2.2, 0, 0);
+
+        if (sombra) {
+          sombra.visible = true;
+          sombra.position.set(xPos, 0.06, z);
+          sombra.rotation.set(-Math.PI / 2, 0, 0);
+          // Sombra mais larga que alta: sugere base apoiada, não objeto deitado.
+          const sombraEsc = escala * 1.15;
+          sombra.scale.set(sombraEsc, sombraEsc * 0.8, 1);
+        }
       } else {
         mesh.visible = false;
+        if (sombra) sombra.visible = false;
       }
     }
 
@@ -224,6 +313,20 @@ export const RiverWorld: React.FC = () => {
       >
         <planeGeometry args={[1, 1]} />
       </mesh>
+
+      {/* Sombras dos props: dão base ao objeto, tiram a leitura de "flutuando" */}
+      {propSlotIndices.map((idx) => (
+        <mesh
+          key={`prop-shadow-${idx}`}
+          ref={(el) => {
+            propShadowRefs.current[idx] = el;
+          }}
+          visible={false}
+          material={propShadowMaterial}
+        >
+          <planeGeometry args={[1, 1]} />
+        </mesh>
+      ))}
 
       {/* Props Ilustrados nas Bordas Externas */}
       {propSlotIndices.map((idx) => (
